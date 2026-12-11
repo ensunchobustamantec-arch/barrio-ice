@@ -1,8 +1,10 @@
 (() => {
   "use strict";
+  let submitting = false;
 
   async function sendOrder(event) {
     event.preventDefault();
+    if (submitting) return;
     const result = totals();
     const delivery = $("delivery").value === "domicilio";
     const name = clean($("name").value, 60),
@@ -10,8 +12,11 @@
         $("phone").value.replace(/[^0-9+()\s-]/g, ""),
         18,
       );
-    const address = clean($("address").value, 140),
+    const street = clean($("address").value, 140);
+    const neighborhood = clean($("neighborhood").value, 60);
+    const address = [street, neighborhood].filter(Boolean).join(" · "),
       reference = clean($("reference").value, 140);
+    const locationUrl = delivery ? window.BarrioDeliveryLocation?.mapUrl() || "" : "";
     const notes = clean($("notes").value, 300),
       method = $("payment").value,
       cash = +$("cash").value || 0;
@@ -22,7 +27,8 @@
     if (!name) errors.push("Escribe tu nombre.");
     if (phone.replace(/\D/g, "").length < 10)
       errors.push("Escribe un celular válido de 10 dígitos.");
-    if (delivery && !address) errors.push("Escribe la dirección y el barrio.");
+    if (delivery && !street && !locationUrl) errors.push("Escribe la dirección y el barrio o comparte tu ubicación.");
+    if (delivery && address.length > 140) errors.push("Acorta la dirección y el barrio: juntos pueden tener hasta 140 caracteres.");
     if (cart.some((item) => item.adulto) && !$("age").checked)
       errors.push("Confirma que eres mayor de 18 años.");
     if (method === "Efectivo" && cash < result.total)
@@ -37,6 +43,7 @@
       return;
     }
     saveCustomer();
+    submitting = true;
     $("send").disabled = true;
     $("send").textContent = "Guardando tu pedido…";
     const promo = result.plan;
@@ -61,7 +68,7 @@
       cliente: { nombre: name, celular: phone },
       entrega: {
         tipo: delivery ? "domicilio" : "recoger",
-        direccion: delivery ? address : "",
+        direccion: delivery ? address || "Ubicación compartida por WhatsApp" : "",
         referencia: delivery ? reference : "",
       },
       pago: method,
@@ -92,10 +99,11 @@
       confetti();
       history.pushState({}, "", "?pedido=" + encodeURIComponent(order.id));
       showTracking(order.id);
-      const url = window.BarrioIceWhatsApp.buildWhatsAppUrl(menu.whatsapp, orderMessage(order));
+      const url = window.BarrioIceWhatsApp.buildWhatsAppUrl(menu.whatsapp, orderMessage(order, locationUrl));
       $("send").textContent = "Abriendo WhatsApp…";
       location.assign(url);
     } catch (error) {
+      submitting = false;
       console.error(error);
       $("checkoutError").textContent =
         error?.code === "permission-denied"
@@ -106,8 +114,10 @@
               String(error?.code || "error de Firebase") +
               "). Revisa la conexión y las reglas de Firestore.";
     } finally {
-      $("send").disabled = false;
-      $("send").textContent = "Enviar pedido por WhatsApp";
+      if (!submitting) {
+        $("send").disabled = false;
+        $("send").textContent = "Enviar pedido por WhatsApp";
+      }
     }
   }
   $("checkout").onsubmit = sendOrder;

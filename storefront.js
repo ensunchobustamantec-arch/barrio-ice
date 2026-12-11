@@ -674,6 +674,7 @@ const BarrioShared = window.BarrioShared;
         $("name").value = c.name || "";
         $("phone").value = c.phone || "";
         $("address").value = c.address || "";
+        $("neighborhood").value = c.neighborhood || "";
         $("reference").value = c.reference || "";
       }
       function saveCustomer() {
@@ -681,10 +682,11 @@ const BarrioShared = window.BarrioShared;
           name: clean($("name").value, 60),
           phone: clean($("phone").value, 18),
           address: clean($("address").value, 140),
+          neighborhood: clean($("neighborhood").value, 60),
           reference: clean($("reference").value, 140),
         });
       }
-      function orderMessage(o) {
+      function orderMessage(o, locationUrl = "") {
         const itemLines = (o.items || []).map((item) => {
           const flavors = Array.isArray(item.sabores) ? item.sabores : [];
           let name = item.n || "Producto";
@@ -727,6 +729,10 @@ const BarrioShared = window.BarrioShared;
               (o.entrega.referencia ? " – " + o.entrega.referencia : "")
             : "\u{1F3EA} *Entrega:* Recoger en el local",
           o.entrega.tipo === "domicilio"
+            && /^https:\/\/www\.google\.com\/maps\?q=-?[\d.]+,-?[\d.]+$/.test(locationUrl)
+            ? "\u{1F5FA} *Ubicación:* " + locationUrl
+            : null,
+          o.entrega.tipo === "domicilio"
             ? "\u{1F69A} El domicilio se cobra aparte"
             : null,
           "\u{1F4B3} *Pago:* " +
@@ -763,6 +769,7 @@ const BarrioShared = window.BarrioShared;
         }
       }
       function repeat() {
+        document.dispatchEvent(new Event("barrio:repeat-order"));
         let last = local.get("last");
         if (!last?.items?.length) {
           alert(

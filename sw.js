@@ -41,6 +41,8 @@ const SHELL = [
   "/storefront.js",
   "/motion.js",
   "/checkout.js",
+  "/delivery-location.js",
+  "/storefront-upgrade.css",
   "/cart-motion.js",
   "/assets/brand/icon-192.png",
   "/assets/brand/icon-512.png",

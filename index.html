@@ -122,6 +122,7 @@
     <link rel="stylesheet" href="./promo-2x1.css" />
     <link rel="stylesheet" href="./themes.css" />
     <link rel="stylesheet" href="./christmas.css" />
+    <link rel="stylesheet" href="./storefront-upgrade.css" />
   </head>
   <body>
     <section id="barrioIntro" class="barrio-intro"></section>
@@ -388,13 +389,25 @@
           </select>
         </div>
         <div id="addressBox">
+          <div class="delivery-location">
+            <button id="useLocation" class="secondary" type="button">Usar mi ubicación</button>
+            <p id="locationStatus" role="status" aria-live="polite">Comparte tu ubicación o escribe tu dirección abajo.</p>
+            <div id="locationActions" hidden>
+              <a id="locationMap" class="location-map" target="_blank" rel="noopener noreferrer">Ver en el mapa ↗</a>
+              <button id="removeLocation" class="text-action" type="button">Quitar ubicación</button>
+            </div>
+            <small>La ubicación se comparte solo en el mensaje de WhatsApp.</small>
+          </div>
           <div class="field">
-            <label for="address">Dirección y barrio</label
+            <label for="address">Dirección</label
             ><input
               id="address"
               maxlength="140"
               autocomplete="street-address"
             />
+          </div>
+          <div class="field">
+            <label for="neighborhood">Barrio</label><input id="neighborhood" maxlength="60" autocomplete="address-level3" />
           </div>
           <div class="field">
             <label for="reference">Referencia</label
@@ -464,6 +477,7 @@
     <script defer src="./hero-scene.js"></script>
     <script defer src="./storefront.js"></script>
     <script defer src="./motion.js"></script>
+    <script defer src="./delivery-location.js"></script>
     <script defer src="./checkout.js"></script>
     <script defer src="./cart-motion.js"></script>
     <script defer src="./granizado-builder.js"></script>
