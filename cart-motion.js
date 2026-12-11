@@ -95,6 +95,7 @@
     "keydown",
     (event) => {
       if (!cartOpen) return;
+      if (document.querySelector("#clearCartDialog[open]")) return;
       if (event.key === "Escape") {
         event.preventDefault();
         closeCartWithFocus();

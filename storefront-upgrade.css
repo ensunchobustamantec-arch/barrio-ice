@@ -7,3 +7,23 @@
 .location-map { color: var(--ice); min-height: 44px; display: inline-flex; align-items: center; }
 .text-action { min-height: 44px; padding: 8px 2px; color: inherit; background: none; border: 0; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
 .location-error { color: #ffd99b; }
+.sheet { display: flex; flex-direction: column; height: min(92vh, 960px); height: min(92dvh, 960px); max-height: calc(100dvh - env(safe-area-inset-top) - 12px); overflow: hidden; padding-bottom: 0; }
+.sheet-head, .sheet > .grab, .checkout-dock { flex-shrink: 0; }
+.sheet-head { padding-bottom: 8px; }
+.sheet-scroll { overflow-y: auto; overscroll-behavior-y: contain; min-height: 0; flex: 1; padding: 0 2px 24px; scrollbar-gutter: stable; }
+.checkout-dock { border-top: 1px solid var(--line); padding: 10px 2px calc(env(safe-area-inset-bottom) + 12px); background: var(--bg); }
+.checkout-dock .total { margin: 0; align-items: center; gap: 12px; font-size: clamp(1.4rem, 4vw, 1.8rem); }
+.checkout-dock .total small { display: block; font: 500 .72rem/1.5 Inter, sans-serif; color: var(--muted); }
+.checkout-dock .send { min-height: 52px; font-size: .9rem; }
+.checkout-dock .send-help { margin: 7px 0 0; font-size: .68rem; line-height: 1.4; }
+.checkout-dock .error { margin: 4px 0; min-height: 0; color: #ffbfc5; }
+.checkout-dock .error:empty { display: none; }
+.sheet .qty button { min-width: 44px; min-height: 44px; }
+.remove-line { display: block; font-size: .78rem; color: var(--muted); }
+.clear-cart { display: block; margin-left: auto; font-size: .8rem; }
+.checkout-confirm { width: min(430px, calc(100% - 32px)); border: 1px solid var(--ice); border-radius: 24px; background: var(--bg); color: var(--ink); padding: 24px; }
+.checkout-confirm::backdrop { background: #00111acc; }
+.checkout-confirm h2 { margin: 0; font-size: 1.8rem; }
+.checkout-confirm form { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 22px; }
+.checkout-confirm form button { flex: 1; min-height: 48px; }
+@media (max-height: 500px) { .sheet { height: calc(100dvh - 8px); } .checkout-dock .send-help { display: none; } .checkout-dock .total small { display: inline; } }

@@ -885,7 +885,7 @@ const BarrioShared = window.BarrioShared;
           }
           if (drinkButton) addDrink(+drinkButton.dataset.drink, drinkButton);
           if (comboButton) addCombo(+comboButton.dataset.combo, comboButton);
-          if (quantityButton)
+          if (quantityButton && !$("send").disabled)
             change(quantityButton.dataset.change, quantityButton.dataset.d);
           if (event.target.closest("#halfLaunch")) showHalfPicker();
           if (event.target.closest("#halfAdd")) addHalfMix();

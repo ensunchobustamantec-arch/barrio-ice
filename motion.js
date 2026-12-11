@@ -216,7 +216,7 @@
           (item.s ? " · " + esc(item.s) : "") +
           "</b><small>" +
           fmt(item.p) +
-          " c/u</small>" +
+          ' c/u</small><button class="text-action remove-line" type="button" data-remove="' + esc(item.k) + '" aria-label="Quitar ' + esc(flavorText(item)) + '">Quitar</button>' +
           offerSelect +
           '</div><div class="qty"><button data-change="' +
           esc(item.k) +
@@ -255,7 +255,7 @@
         '</b></div><div class="discount"><span>Ahorro por promo</span><b>' +
         (result.discount ? "−" : "") +
         fmt(result.discount) +
-        '</b></div><div><span>Domicilio</span><b>Se paga aparte</b></div><div class="total"><span>Total</span><b>' +
+        '</b></div>' + ($("delivery").value === "domicilio" ? '<div><span>Domicilio</span><b>Se paga aparte</b></div>' : '') + '<div class="total"><span>Total</span><b>' +
         fmt(result.total) +
         "</b></div>"
       : "";

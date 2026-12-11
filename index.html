@@ -363,6 +363,8 @@
         <h2>Tu pedido</h2>
         <button class="close" id="close" aria-label="Cerrar">✕</button>
       </div>
+      <div class="sheet-scroll">
+      <button id="clearCart" class="text-action clear-cart" type="button">Vaciar pedido</button>
       <div id="lines"></div>
       <div class="summary" id="summary"></div>
       <p class="notice" id="nudge"></p>
@@ -452,16 +454,24 @@
             >Confirmo que soy mayor de 18 años.</span
           ></label
         >
-        <div class="total"><span>Total</span><span id="total">$0</span></div>
+      </form>
+      </div>
+      <div class="checkout-dock">
+        <div class="total"><span>Total <small id="deliveryTotalNote">domicilio aparte</small></span><span id="total">$0</span></div>
         <p class="error" id="checkoutError" role="alert"></p>
-        <button class="primary send" id="send" type="submit">
+        <button class="primary send" id="send" type="submit" form="checkout">
           Enviar pedido por WhatsApp ↗
         </button>
         <p class="send-help">
           WhatsApp abrirá el mensaje listo. Para enviarlo al negocio, toca Enviar dentro de WhatsApp.
         </p>
-      </form>
+      </div>
     </aside>
+    <dialog id="clearCartDialog" class="checkout-confirm" aria-labelledby="clearCartTitle">
+      <h2 id="clearCartTitle">¿Vaciar tu pedido?</h2>
+      <p>Se quitarán los productos que elegiste.</p>
+      <form method="dialog"><button class="secondary" value="cancel">Seguir pidiendo</button><button id="confirmClearCart" class="primary" value="clear">Sí, vaciar</button></form>
+    </dialog>
 
     <script defer src="./shared/daily-pricing.js"></script>
     <script defer src="./pricing.js"></script>
@@ -480,6 +490,7 @@
     <script defer src="./delivery-location.js"></script>
     <script defer src="./checkout.js"></script>
     <script defer src="./cart-motion.js"></script>
+    <script defer src="./cart-actions.js"></script>
     <script defer src="./granizado-builder.js"></script>
   </body>
 </html>
