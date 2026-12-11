@@ -216,7 +216,7 @@ test("La mesa, el seguimiento, la cocina y las tarifas funcionan con Firestore",
     else process.env.BARRIO_FIREBASE_SERVICE_ACCOUNT = previous;
   });
   const fetchReal = global.fetch;
-  t.mock.method(global, "fetch", (url, options) => {
+  t.mock.method(global, "fetch", async (url, options) => {
     if (url === "https://oauth2.googleapis.com/token") return Response.json({ access_token: "owner", expires_in: 3600 });
     assert.match(url, /^https:\/\/firestore\.googleapis\.com\//);
     return fetchReal(url.replace("https://firestore.googleapis.com", "http://" + process.env.FIRESTORE_EMULATOR_HOST), options);
