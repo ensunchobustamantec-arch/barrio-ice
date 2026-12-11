@@ -986,7 +986,32 @@ small {
 .site-location-row legend { padding: 0 .4rem; color: var(--bi-frost); }
 .site-location-actions { flex-wrap: wrap; justify-content: space-between; margin-top: var(--bi-space-2); }
 .site-location-actions button, #addSiteLocation { min-height: 44px; }
+.campaign-editor[open] { display: flex; flex-direction: column; }
+.campaign-editor .site-editor-bar { flex-shrink: 0; }
+.campaign-editor [hidden] { display: none; }
+.campaign-editor-item {
+  width: 100%; min-height: 52px; padding: .65rem .85rem;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem;
+  border: 1px solid var(--bi-line); border-radius: var(--bi-radius-control);
+  background: var(--bi-surface); color: var(--bi-ink); text-align: start; overflow-wrap: anywhere;
+}
+.campaign-editor-item strong, .campaign-editor-item small { display: block; }
+.campaign-editor-item small { color: var(--bi-muted); }
+.campaign-editor-item .campaign-status { padding: .25rem .55rem; border-radius: 999px; background: var(--bi-night); }
+.campaign-status[data-status="published"] { color: var(--bi-success); }
+.campaign-status[data-status="scheduled"] { color: var(--bi-frost); }
+.campaign-editor-grid { display: grid; gap: 0 var(--bi-space-2); }
+.campaign-editor-grid input, .campaign-editor-grid select { min-width: 0; }
+.campaign-editor #addCampaign, .campaign-publish .check { min-height: 44px; }
+.campaign-editor .field, .campaign-action-fields { min-width: 0; }
+.campaign-action-fields p { margin-bottom: 0; }
+.campaign-publish { display: flex; flex-wrap: wrap; gap: 0 var(--bi-space-3); }
+.campaign-publish .check { display: flex; align-items: center; gap: .4rem; }
+@media (hover: hover) and (pointer: fine) {
+  .campaign-editor-item:hover { border-color: var(--bi-ice); }
+}
 @media (min-width: 640px) {
+  .campaign-editor-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .site-nav-row { grid-template-columns: minmax(0, 1fr) auto auto; }
   .site-nav-row > .field { grid-column: auto; }
   .site-location-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }

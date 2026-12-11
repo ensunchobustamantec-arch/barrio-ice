@@ -144,6 +144,52 @@
       </form>
     </dialog>
 
+    <dialog id="campaignEditor" class="site-editor campaign-editor" aria-labelledby="campaignEditorTitle">
+      <header class="site-editor-bar">
+        <h2 id="campaignEditorTitle">Eventos y promos</h2>
+        <button id="closeCampaignEditor" class="secondary" type="button" aria-label="Cerrar editor de eventos">×</button>
+      </header>
+      <div class="site-editor-body">
+        <div id="campaignListView">
+          <ul class="site-editor-rows" id="campaignList"></ul>
+          <p id="campaignListEmpty" class="muted">Todavía no tienes eventos ni promos temporales.</p>
+          <button id="addCampaign" class="primary" type="button">Crear evento o promo</button>
+        </div>
+        <form id="campaignForm" hidden>
+          <h3 id="campaignFormTitle">Nuevo evento o promo</h3>
+          <label class="field"><span>Título</span><input name="title" required></label>
+          <label class="field"><span>Descripción</span><textarea name="description" rows="4" required></textarea></label>
+          <div class="campaign-editor-grid">
+            <label class="field"><span>Tipo</span><select name="type"><option value="evento">Evento</option><option value="promo">Promo temporal</option><option value="rifa" disabled>Rifa (desactivada)</option></select></label>
+            <label class="field"><span>Imagen (enlace HTTPS)</span><input name="image" type="url" placeholder="https://" autocomplete="off"></label>
+            <label class="field"><span>Fecha de inicio</span><input name="startsOn" type="date" aria-describedby="campaignDatesHelp" required></label>
+            <label class="field"><span>Fecha de fin</span><input name="endsOn" type="date" aria-describedby="campaignDatesHelp" required></label>
+          </div>
+          <p class="muted" id="campaignDatesHelp">Hora de Colombia. Se muestra hasta el final de la fecha de fin.</p>
+          <fieldset class="site-editor-row campaign-action-fields">
+            <legend>Botón de acción (opcional)</legend>
+            <div class="campaign-editor-grid">
+              <label class="field"><span>Texto del botón</span><input name="ctaLabel" placeholder="Ej. Ver la carta"></label>
+              <label class="field"><span>Enlace del botón</span><input name="ctaHref" placeholder="Ej. #carta" autocomplete="off" aria-describedby="campaignActionHelp"></label>
+            </div>
+            <p class="muted" id="campaignActionHelp">Usa #inicio, #carta, #sedes, #eventos o un enlace HTTPS.</p>
+          </fieldset>
+          <div id="campaignPublish" class="campaign-publish">
+            <label class="check"><input name="active" type="checkbox"> Activo</label>
+            <label class="check"><input name="featured" type="checkbox"> Destacar en Home</label>
+            <label class="check"><input name="requiresPromo" type="checkbox"> Mostrar solo si hay 2x1</label>
+          </div>
+          <p id="campaignRaffleHelp" class="notice" hidden>Las rifas están desactivadas.</p>
+        </form>
+      </div>
+      <footer class="site-editor-bar site-editor-save">
+        <span id="campaignEditorStatus" class="saved" role="status"></span>
+        <button id="backCampaignList" class="secondary" type="button" hidden>Volver</button>
+        <button id="removeCampaign" class="secondary danger-action" type="button" hidden>Eliminar</button>
+        <button id="saveCampaign" class="primary" type="submit" form="campaignForm" hidden>Guardar</button>
+      </footer>
+    </dialog>
+
     <dialog id="orderSettingsDialog" class="site-editor order-settings" aria-labelledby="orderSettingsTitle">
       <header class="site-editor-bar">
         <h2 id="orderSettingsTitle">Mesas y domicilios</h2>
@@ -216,6 +262,7 @@
     <script src="/pricing.js"></script>
     <script src="/shared/menu-schema.js"></script>
     <script src="/shared/site-pages.js"></script>
+    <script src="/shared/campaigns.js"></script>
     <script src="/shared/features.js"></script>
     <script src="/shared/whatsapp.js"></script>
     <script src="/admin/new-order-notice.js"></script>
@@ -225,6 +272,7 @@
     <script src="/admin/pos.js"></script>
     <script src="/admin/daily-pricing-editor.js"></script>
     <script src="/admin/site-settings.js"></script>
+    <script src="/admin/campaign-editor.js"></script>
     <script src="/admin/table-qr.js"></script>
     <script src="/admin/kitchen.js"></script>
     <script src="/admin/order-settings.js"></script>
