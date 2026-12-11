@@ -18,11 +18,15 @@ for (const file of ["sw.js", "admin/sw.js"]) {
   assert.doesNotMatch(fs.readFileSync(path.join(fixture, file), "utf8"), /__BUILD_ID__/);
   assert.match(fs.readFileSync(path.join(root, file), "utf8"), /__BUILD_ID__/, "Do not stamp the working tree");
 }
-const changed = ["storefront.js", "checkout.js", "motion.js", "cart-motion.js", "hero-scene.js", "frozen-ui.js", "delivery-location.js", "cart-actions.js", "catalog-tools.js", "product-motion.js", "campaigns.js", "shared/campaigns.js", "store-firebase.js", "intro.js", "sw.js", "admin/sw.js"];
+const changed = ["storefront.js", "checkout.js", "motion.js", "cart-motion.js", "hero-scene.js", "frozen-ui.js", "delivery-location.js", "cart-actions.js", "catalog-tools.js", "product-motion.js", "campaigns.js", "shared/campaigns.js", "store-firebase.js", "intro.js", "sw.js", "admin/sw.js", "shared/site-pages.js", "site-navigation.js", "admin/site-settings.js"];
 for (const file of changed) new vm.Script(fs.readFileSync(path.join(root, file), "utf8"), { filename: file });
-const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
-for (const match of html.matchAll(/(?:src|href)="((?:\.\/|\/)[^"?#]+\.(?:js|css|webp))"/g)) {
-  assert.ok(fs.existsSync(path.join(root, match[1].replace(/^(?:\.\/|\/)/, ""))), "Missing asset: " + match[1]);
+for (const file of ["index.html", "admin/index.html"]) {
+  const html = fs.readFileSync(path.join(root, file), "utf8");
+  for (const match of html.matchAll(/(?:src|href)="((?:\.\/|\/)[^"?#]+\.(?:js|css|webp))"/g)) {
+    const asset = match[1].startsWith("/") ? path.join(root, match[1].slice(1))
+      : path.join(root, path.dirname(file), match[1]);
+    assert.ok(fs.existsSync(asset), "Missing asset: " + match[1]);
+  }
 }
 for (const file of ["sw.js", "admin/sw.js"]) {
   const source = fs.readFileSync(path.join(root, file), "utf8");

@@ -332,7 +332,6 @@ const BarrioShared = window.BarrioShared;
           )
           .join("");
         let wa = String(menu.whatsapp).replace(/\D/g, ""),
-          maps = menu.maps || DEFAULTS.maps,
           insta = menu.instagram || DEFAULTS.instagram;
         ["contact", "floatWa"].forEach(
           (x) => { const node = $(x); if (node) node.href = window.BarrioIceWhatsApp.buildWhatsAppUrl(wa, ""); },
@@ -349,36 +348,7 @@ const BarrioShared = window.BarrioShared;
               return true;
             }
           },
-          genericMaps = (value) => {
-            if (!value) return true;
-            try {
-              const url = new URL(value, location.origin),
-                destination = (
-                  url.searchParams.get("q") ||
-                  url.searchParams.get("query") ||
-                  url.pathname.split("/").filter(Boolean).pop() ||
-                  ""
-                )
-                  .normalize("NFD")
-                  .replace(/[\u0300-\u036f]/g, "")
-                  .toLowerCase()
-                  .replace(/\+/g, " ")
-                  .replace(/\s+/g, " ")
-                  .trim();
-              return /^(monteria(?:,? colombia)?|colombia)$/.test(destination);
-            } catch {
-              return true;
-            }
-          },
-          hasInstagram = !genericInstagram(insta),
-          hasMaps = !genericMaps(maps);
-        ["maps", "footMaps"].forEach((id) => {
-          const link = $(id);
-          if (hasMaps) link.href = maps;
-          else link.removeAttribute("href");
-          if (id === "maps") link.closest("article").hidden = !hasMaps;
-          else link.hidden = !hasMaps;
-        });
+          hasInstagram = !genericInstagram(insta);
         ["instagram", "footInsta"].forEach((id) => {
           const link = $(id);
           if (hasInstagram) link.href = insta;
@@ -386,7 +356,6 @@ const BarrioShared = window.BarrioShared;
           if (id === "instagram") link.closest("article").hidden = !hasInstagram;
           else link.hidden = !hasInstagram;
         });
-        $("footMaps").parentElement.hidden = !hasMaps && !hasInstagram;
         draw();
         if (pricesChanged && cart.length) toast("Actualizamos los precios y la promo de tu pedido.");
         document.dispatchEvent(new CustomEvent("barrio:render", { detail: { menu } }));
