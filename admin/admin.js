@@ -38,6 +38,7 @@ let admin = false;
 let selectedDay = now().getDay();
 let store = null;
 let menuDocumentExists = false;
+let menuLoaded = false;
 let audio = null;
 let unsubscribeOrders = null;
 let unsubscribeMenu = null;
@@ -1187,7 +1188,7 @@ function beep() {
       })
       .join("");
     $("adminView").innerHTML =
-      '<div class="admin-grid"><article class="card"><h2>Horario por día</h2><p>El cambio de horario se aplica con la hora de Colombia.</p><div class="table-like">' +
+      '<div class="admin-grid"><article class="card"><h2>Navegación y sedes</h2><p>Edita las pestañas de la tienda y publica la información de tus locales.</p><button id="editSitePages" class="primary" type="button">Editar navegación y sedes</button></article><article class="card"><h2>Horario por día</h2><p>El cambio de horario se aplica con la hora de Colombia.</p><div class="table-like">' +
       schedule +
       '</div><div class="field"><label for="storeMode">Estado de apertura</label><select id="storeMode"><option value="horario" ' +
       (storeMode === "horario" ? "selected" : "") +
@@ -1215,6 +1216,14 @@ function beep() {
       diagnosticsMarkup() +
       "</ul></article></div>";
     showPanelVersion();
+    $("editSitePages").disabled = !menuLoaded;
+    $("editSitePages").onclick = () => {
+      if (session.role !== "owner") return;
+      window.BarrioSiteEditor.open(menu, async (changes) => {
+        await store.saveSitePages(changes);
+        menu = BarrioShared.mergeMenu({ ...menu, ...changes });
+      }, firestoreId);
+    };
     $("allowNotifications").onclick = async () => {
       const result = $("notificationSaved");
       if (!window.Notification) { result.textContent = "Este navegador no admite avisos."; return; }
@@ -1879,6 +1888,7 @@ document.addEventListener("change", (event) => {
 });
 
 function showLogin(error = "") {
+  window.BarrioSiteEditor.close();
   $("panel").classList.add("hide");
   $("login").classList.remove("hide");
   $("loginError").textContent = error;
@@ -1923,6 +1933,7 @@ function startPanel(user, role = "owner", staff = null) {
   unsubscribeLocalSales?.();
   clearTimeout(employeeIdleTimer);
   ordersLoaded = false;
+  menuLoaded = false;
   orders = [];
   if (role === "owner") unsubscribeOrders = store.watchOrders((nextOrders) => {
     const incoming = nextOrders.filter((order) => !seen.has(order.id));
@@ -1962,6 +1973,7 @@ function startPanel(user, role = "owner", staff = null) {
   );
   else unsubscribeLocalSales = null;
   unsubscribeMenu = store.watchMenu((data) => {
+    menuLoaded = true;
     menu = BarrioShared.mergeMenu(data || DEFAULTS);
     document.dispatchEvent(new CustomEvent("barrio:render", { detail: { menu } }));
     adminRender();
@@ -2124,6 +2136,13 @@ function stopPanel() {
   showLogin();
 }
 
+function generalMenuFields(menu) {
+  const general = { ...menu };
+  delete general.siteNavigation;
+  delete general.locations;
+  return general;
+}
+
 function makeLocalTestStore() {
   const readMenu = () => {
     try {
@@ -2157,8 +2176,11 @@ function makeLocalTestStore() {
     time: () => new Date(),
     getAllOrders: async () => [...orders],
     save: async (value) => {
-      menu = BarrioShared.mergeMenu(value);
+      menu = BarrioShared.mergeMenu({ ...readMenu(), ...generalMenuFields(value) });
       localStorage.setItem("barrio-ice-visual-menu", JSON.stringify(menu));
+    },
+    saveSitePages: async (changes) => {
+      localStorage.setItem("barrio-ice-visual-menu", JSON.stringify({ ...readMenu(), ...changes }));
     },
     update: async (id, value) => {
       orders = orders.map((order) =>
@@ -2314,7 +2336,12 @@ async function initializeFirebase() {
         cursor = snapshot.docs[snapshot.docs.length - 1];
       }
     },
-    save: (value) => dbSdk.setDoc(dbSdk.doc(db, "tienda", "menu"), value),
+    save: (value) => {
+      const fields = generalMenuFields(value);
+      return dbSdk.setDoc(dbSdk.doc(db, "tienda", "menu"), fields, { mergeFields: Object.keys(fields) });
+    },
+    saveSitePages: (changes) =>
+      dbSdk.setDoc(dbSdk.doc(db, "tienda", "menu"), changes, { merge: true }),
     update: async (id, value, order) => {
       await dbSdk.updateDoc(dbSdk.doc(db, "pedidos", id), value);
       const trackingRef = dbSdk.doc(db, "seguimiento", id);
