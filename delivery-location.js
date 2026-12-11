@@ -19,7 +19,7 @@
   }
   function mapUrl() {
     const decimal = value => value.toFixed(8).replace(/\.?0+$/, "");
-    return coordinates && delivery.value === "domicilio"
+    return coordinates && delivery.value === "domicilio" && !window.BarrioOrderMode?.local
       ? "https://www.google.com/maps?q=" + decimal(coordinates.latitude) + "," + decimal(coordinates.longitude)
       : "";
   }
@@ -31,7 +31,7 @@
     show("Comparte tu ubicación o escribe tu dirección abajo.");
   }
   button.addEventListener("click", () => {
-    if (busy || delivery.value !== "domicilio") return;
+    if (busy || delivery.value !== "domicilio" || window.BarrioOrderMode?.local) return;
     if (!window.isSecureContext) {
       show("La ubicación necesita una conexión segura HTTPS. Puedes escribir tu dirección.", true);
       return;

@@ -131,3 +131,108 @@ test("El registro REST funciona contra las reglas del emulador", { skip: !proces
   const tracking = await getDoc(doc(environment.unauthenticatedContext().firestore(), "seguimiento", data.id));
   assert.equal(tracking.data()?.estado, "Nuevo");
 });
+
+test("La mesa, el seguimiento, la cocina y las tarifas funcionan con Firestore", { skip: !process.env.FIRESTORE_EMULATOR_HOST }, async (t) => {
+  const { initializeTestEnvironment, assertFails } = require("@firebase/rules-unit-testing");
+  const { doc, getDoc, setDoc, writeBatch, serverTimestamp, updateDoc, onSnapshot } = require("firebase/firestore");
+  const { generateKeyPairSync } = require("node:crypto");
+  const fs = require("node:fs");
+  const rulesPath = process.env.FIRESTORE_RULES_FILE || "firestore.rules";
+  const environment = await initializeTestEnvironment({ projectId: "barrio-ice",
+    firestore: { rules: fs.readFileSync(require("node:path").join(__dirname, "..", rulesPath), "utf8") } });
+  t.after(() => environment.cleanup());
+  await environment.clearFirestore();
+  const qr = "a".repeat(32), mesa = "mesa-5", employee = "cocina-prueba";
+  const settings = { ...menu, deliveryPricing: { base: 5000, zoneFees: { centro: 2500 } } };
+  await environment.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    await setDoc(doc(db, "tienda/menu"), settings);
+    await setDoc(doc(db, "tienda/mesas"), { tables: [{ id: mesa, token: qr, label: "5", kind: "mesa", active: true }] });
+    await setDoc(doc(db, "staff", employee), { rol: "empleado", activo: true });
+  });
+  const previous = process.env.BARRIO_FIREBASE_SERVICE_ACCOUNT;
+  const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048, privateKeyEncoding: { type: "pkcs8", format: "pem" }, publicKeyEncoding: { type: "spki", format: "pem" } });
+  process.env.BARRIO_FIREBASE_SERVICE_ACCOUNT = JSON.stringify({ project_id: "barrio-ice", client_email: "fixture@example.test", private_key: privateKey });
+  t.after(() => {
+    if (previous === undefined) delete process.env.BARRIO_FIREBASE_SERVICE_ACCOUNT;
+    else process.env.BARRIO_FIREBASE_SERVICE_ACCOUNT = previous;
+  });
+  const fetchReal = global.fetch;
+  t.mock.method(global, "fetch", (url, options) => {
+    if (url === "https://oauth2.googleapis.com/token") return Response.json({ access_token: "owner", expires_in: 3600 });
+    assert.match(url, /^https:\/\/firestore\.googleapis\.com\//);
+    return fetchReal(url.replace("https://firestore.googleapis.com", "http://" + process.env.FIRESTORE_EMULATOR_HOST), options);
+  });
+  const handle = async (req) => {
+    let status, data;
+    await order({ headers: {}, socket: { remoteAddress: "127.0.0.20" }, ...req }, {
+      setHeader() {}, status(code) { status = code; return this; }, json(value) { data = value; },
+    });
+    return { status, data };
+  };
+  const lookup = (token) => handle({ method: "GET", query: { canal: "local", mesa, qr: token } });
+  assert.equal((await lookup("b".repeat(32))).status, 404);
+  assert.deepEqual((await lookup(qr)).data.mesa, { id: mesa, label: "5", kind: "mesa", sede: "" });
+  const wanted = { productId: "ron", presentationId: "media", q: 1, tipo: "bebida" };
+  const day = daily.dayIndex();
+  const resolved = catalog.resolve(wanted, catalog.products(menu), menu, day);
+  const quote = catalog.quoteKey(daily.calcOrderTotal([resolved], day, menu));
+  const customer = { name: "Prueba Local", method: "Caja", adult: false };
+  const body = { canal: "local_qr", mesa, qr, attempt: "1".repeat(32), items: [wanted], quote, customer };
+  const send = (changes = {}) => handle({ method: "POST", body: { ...body, ...changes } });
+  assert.equal((await send({ website: "robot" })).status, 400);
+  assert.equal((await send()).data.code, "adult-required");
+  customer.adult = true;
+  const created = await send();
+  assert.equal(created.status, 201, JSON.stringify(created));
+  assert.equal(created.data.canal, "local_qr");
+  assert.equal((await send()).data.id, created.data.id, "Los reintentos conservan un solo pedido");
+  const anonymous = environment.unauthenticatedContext().firestore(), staff = environment.authenticatedContext(employee).firestore();
+  const id = created.data.id;
+  await assertFails(getDoc(doc(anonymous, "tienda/mesas")));
+  await assertFails(getDoc(doc(anonymous, "cocina", id)));
+  await assertFails(getDoc(doc(staff, "tienda/mesas")));
+  await assertFails(getDoc(doc(staff, "pedidos", id)));
+  const kitchen = (await getDoc(doc(staff, "cocina", id))).data();
+  assert.equal(kitchen.nombre, "Prueba");
+  assert.ok(!Object.hasOwn(kitchen, "cliente"));
+  const track = doc(anonymous, "seguimiento", id);
+  assert.deepEqual(Object.keys((await getDoc(track)).data()).sort(), ["creadoEn", "estado", "fecha", "mesa", "tipo"]);
+  const advance = (status) => {
+    const batch = writeBatch(staff), updated = { estado: status, actualizadoEn: serverTimestamp() };
+    batch.update(doc(staff, "pedidos", id), { ...updated, status, statusUpdatedAt: serverTimestamp() });
+    batch.update(doc(staff, "cocina", id), updated);
+    batch.update(doc(staff, "seguimiento", id), updated);
+    return batch.commit();
+  };
+  await assertFails(updateDoc(doc(staff, "cocina", id), { estado: "Preparando", actualizadoEn: serverTimestamp() }));
+  await assertFails(advance("Listo"));
+  const tracked = new Promise((resolve, reject) => {
+    const timeout = setTimeout(() => { stop(); reject(new Error("El seguimiento no se actualizó")); }, 5000);
+    const stop = onSnapshot(track, (snapshot) => {
+      if (snapshot.data()?.estado === "Preparando") { stop(); clearTimeout(timeout); resolve(); }
+    }, reject);
+  });
+  await advance("Preparando");
+  await tracked;
+  for (const status of ["Listo", "Entregado", "Pagado"]) await advance(status);
+  assert.equal((await getDoc(track)).data().estado, "Pagado");
+  for (let count = 2; count <= 10; ++count) {
+    const result = await send({ attempt: count.toString(16).padStart(32, "0") });
+    assert.equal(result.status, 201, JSON.stringify(result));
+  }
+  assert.equal((await send({ attempt: "d".repeat(32) })).status, 429);
+  await environment.withSecurityRulesDisabled((context) => setDoc(doc(context.firestore(), "tienda/mesas"), { tables: [] }));
+  assert.equal((await lookup(qr)).status, 404);
+  assert.equal((await send({ attempt: "e".repeat(32) })).status, 404);
+
+  const delivery = { name: "Prueba Domicilio", phone: "3000000000", type: "domicilio", address: "Calle de prueba", neighborhood: " Centro ", method: "Nequi", adult: true };
+  const sendDelivery = (fee) => handle({ method: "POST", body: { items: [wanted], quote, customer: delivery, fee } });
+  assert.equal((await sendDelivery(5000)).data.code, "delivery-fee-changed");
+  const orderDelivery = await sendDelivery(2500);
+  assert.equal(orderDelivery.status, 201, JSON.stringify(orderDelivery));
+  assert.equal(orderDelivery.data.total, 33500);
+  assert.equal(orderDelivery.data.canal, "domicilio");
+  await environment.withSecurityRulesDisabled((context) => updateDoc(doc(context.firestore(), "tienda/menu"), { deliveryPricing: null }));
+  assert.equal((await sendDelivery(null)).status, 201);
+});

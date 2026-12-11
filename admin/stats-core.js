@@ -1,8 +1,9 @@
 (function (root, factory) {
-  const api = factory();
+  const channels = typeof module === "object" && module.exports ? require("../shared/order-channels.js") : root.BarrioChannels;
+  const api = factory(channels);
   if (typeof module === "object" && module.exports) module.exports = api;
   if (root) root.BarrioStats = api;
-})(typeof globalThis === "undefined" ? this : globalThis, function () {
+})(typeof globalThis === "undefined" ? this : globalThis, function (channels) {
   function dateOf(value, fallback) { return String(value?.fecha || fallback || "").slice(0, 10); }
   function created(value) {
     const raw = value?.creadoEn;
@@ -15,7 +16,7 @@
   function normalize(value, fallbackDate) {
     if (!value || value.estado === "Cancelado" || value.anulada) return null;
     return {
-      id: value.id || "", canal: value.canal || "online", total: Number(value.total) || 0,
+      id: value.id || "", canal: channels.channel(value), total: Number(value.total) || 0,
       descuento: Number(value.descuento) || 0, pago: value.metodoPago || value.pago || "Sin método",
       fecha: dateOf(value, fallbackDate), items: Array.isArray(value.items) ? value.items : [],
       entrega: value.entrega || {}, creadoEn: created(value),
@@ -43,13 +44,15 @@
   }
   function aggregate(values, options) {
     const list = (values || []).map((value) => normalize(value, options?.dateKey)).filter(Boolean);
-    const summary = { total: 0, discount: 0, n: list.length, dom: 0, pickup: 0, cash: 0, flavors: {}, gifts: {}, sizes: {}, pay: {}, weekdays: {}, hours: {}, paidGranizados: 0, freeGranizados: 0, channels: {} };
+    const summary = { total: 0, discount: 0, n: list.length, dom: 0, pickup: 0, tables: 0, cash: 0, flavors: {}, gifts: {}, sizes: {}, pay: {}, weekdays: {}, hours: {}, paidGranizados: 0, freeGranizados: 0, channels: {} };
     list.forEach((sale) => {
       summary.total += sale.total; summary.discount += sale.descuento;
       summary.channels[sale.canal] = (summary.channels[sale.canal] || 0) + sale.total;
-      if (sale.entrega.tipo === "domicilio") summary.dom += 1; else summary.pickup += 1;
+      if (sale.canal === "domicilio") summary.dom += 1;
+      if (sale.canal === "recoger") summary.pickup += 1;
+      if (sale.canal === "local_qr") summary.tables += 1;
       summary.pay[sale.pago] = (summary.pay[sale.pago] || 0) + sale.total;
-      if (sale.pago === "Efectivo") summary.cash += sale.total;
+      if (["Efectivo", "Caja"].includes(sale.pago)) summary.cash += sale.total;
       const date = new Date(sale.fecha + "T12:00:00");
       const weekday = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"][date.getDay()];
       summary.weekdays[weekday] = (summary.weekdays[weekday] || 0) + sale.total;

@@ -36,7 +36,17 @@ const fakeStore = `class Store {
     await window.recordTestOrder(JSON.parse(JSON.stringify(order)));
     return 'audit-order-123456789012345';
   }
-  watchTracking(id, cb) { cb({estado:'Nuevo',tipo:'domicilio',nombreCorto:'Prueba'}); return ()=>{}; }
+  async createCatalogOrder(items, quote, customer, options) {
+    const response = await fetch('/api/catalog-order', { method:'POST', headers:{'Content-Type': 'application/json'},
+      body: JSON.stringify({items, quote, customer, ...options}) });
+    return response.json();
+  }
+  watchTracking(id, cb) {
+    const table = id.startsWith('qr-');
+    const emit = (estado) => cb(table ? {estado, tipo:'local_qr', mesa:{label:'7',kind:'mesa'}} : {estado, tipo:'domicilio', nombreCorto:'Prueba'});
+    emit('Nuevo'); window.__advanceTracking = emit;
+    return ()=>{ delete window.__advanceTracking; };
+  }
 }`;
 async function screenshot(page, name) { await page.screenshot({ path: path.join(output, name + ".jpg"), type: "jpeg", quality: 78 }); }
 async function main() {
@@ -320,7 +330,6 @@ async function main() {
     assert.match(gpsOnlyMessage, /Bancolombia/);
     assert.doesNotMatch(JSON.stringify(await extra.storageState()), /8\.75|-75\.88|latitude|longitude/);
     assert.deepEqual(extraErrors, []);
-    await extra.close();
     const deepLink = await browser.newPage({ serviceWorkers: "block", reducedMotion: "reduce" });
     await deepLink.addInitScript(() => sessionStorage.setItem("barrioice_intro_session", "1"));
     await deepLink.route("**/store-firebase.js", (route) => route.fulfill({
@@ -336,6 +345,49 @@ async function main() {
     assert.deepEqual(await deepLink.locator("#storeNav a").allTextContents(), ["Sedes", "Eventos"]);
     await deepLink.close();
     console.log("PASS realtime availability, promo visibility, reduced motion, +18, GPS-only and no coordinate persistence");
+
+    const tablePage = await extra.newPage();
+    const tableErrors = [], submissions = [];
+    tablePage.on("pageerror", (error) => tableErrors.push(error.message));
+    tablePage.on("request", (request) => { if (new URL(request.url()).hostname.includes("whatsapp")) tableErrors.push("El QR abrió WhatsApp"); });
+    const validToken = "a".repeat(32);
+    await tablePage.route("**/api/catalog-order*", async (route) => {
+      if (route.request().method() === "GET") {
+        const token = new URL(route.request().url()).searchParams.get("qr");
+        return token === validToken ? route.fulfill({ json: { mesa: { id: "mesa-7", label: "7", kind: "mesa", sede: "" } } })
+          : route.fulfill({ status: 404, json: { code: "invalid-table" } });
+      }
+      submissions.push(route.request().postDataJSON());
+      return route.fulfill({ status: 201, json: { id: "qr-pedido-ficticio", canal: "local_qr" } });
+    });
+    const tableUrl = `http://127.0.0.1:${server.address().port}/?canal=local&mesa=mesa-7&qr=`;
+    await tablePage.goto(tableUrl + "b".repeat(32) + "#carta");
+    await tablePage.locator("#leaveTable").waitFor();
+    assert.equal(await tablePage.locator("#send").isDisabled(), true);
+    await tablePage.goto(tableUrl + validToken + "#carta");
+    await tablePage.getByText("Estás en la mesa 7").waitFor();
+    await tablePage.locator('#flavors [data-flavor="Mora"][data-size="0"]').click();
+    await tablePage.locator("#cartTop").click();
+    await tablePage.locator("#name").fill("Cliente QR");
+    for (const field of ["phoneField", "deliveryField", "addressBox", "useLocation", "notesField", "cashBox"]) {
+      assert.equal(await tablePage.locator("#" + field).isVisible(), false, field);
+    }
+    assert.deepEqual(await tablePage.locator("#payment option").allTextContents(), ["Caja", "Nequi", "Llaves Bre-B", "Bancolombia"]);
+    await tablePage.locator("#send").click();
+    await tablePage.locator("#tracking").waitFor();
+    assert.equal(submissions.length, 1);
+    assert.equal(submissions[0].canal, "local_qr");
+    assert.equal(submissions[0].customer.method, "Caja");
+    assert.equal(submissions[0].customer.phone, "");
+    assert.equal(await tablePage.locator("#cartTop").isVisible(), false);
+    assert.match(await tablePage.locator("#trackingCopy").innerText(), /Nuevo · Mesa 7/);
+    await tablePage.evaluate(() => window.__advanceTracking("Preparando"));
+    assert.equal(await tablePage.locator(".step.current span").innerText(), "Preparando");
+    await tablePage.goBack();
+    await tablePage.locator("#cartTop").waitFor();
+    assert.deepEqual(tableErrors, []);
+    await extra.close();
+    console.log("PASS QR workflow on mobile: rejected invalid table, ordered in-app and tracked the order.");
     }
 
     const offline = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: "allow" });

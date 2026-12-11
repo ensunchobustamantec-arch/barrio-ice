@@ -157,6 +157,9 @@
       </div>
     </header>
     <main id="storefront" tabindex="-1">
+    <section id="tableBanner" class="shell table-banner" role="status" aria-live="polite" hidden>
+      <div><strong id="tableStatus"></strong><p id="tableHelp"></p><a id="leaveTable" href="./" hidden>Ir a domicilio o recogida</a></div>
+    </section>
     <div id="homeBanner">
       <section id="biXDrop" class="bi-x-drop shell hide" aria-live="polite"><div><span class="bi-x-drop-kicker">Lanzamiento del día</span><h2 id="biXDropTitle">Hoy: sabores del día</h2><p id="biXDropFlavors"></p><small id="biXDropTomorrow"></small></div></section>
     </div>
@@ -384,8 +387,9 @@
         </p>
         <div class="steps" id="steps"></div>
         <p id="trackingMeta"></p>
+        <p id="trackingTableHint" hidden>Ya enviamos el pedido al equipo. Puedes consultar aquí cómo va.</p>
         <div class="tracking-actions">
-          <a href="./" class="primary">Volver a pedir</a>
+          <a href="./" id="trackOrderAgain" class="primary">Volver a pedir</a>
           <a href="./" class="secondary">Mis pedidos</a>
         </div>
       </section>
@@ -423,11 +427,13 @@
       <div class="summary" id="summary"></div>
       <p class="notice" id="nudge"></p>
       <form id="checkout" novalidate>
+        <p id="checkoutTable" class="notice table-checkout" hidden></p>
+        <div class="order-honeypot" aria-hidden="true" inert><label>Deja este campo vacío <input id="orderWebsite" name="website" tabindex="-1" autocomplete="off"></label></div>
         <div class="field">
           <label for="name">¿A nombre de quién?</label
           ><input id="name" maxlength="60" autocomplete="name" />
         </div>
-        <div class="field">
+        <div class="field" id="phoneField">
           <label for="phone">Celular</label
           ><input
             id="phone"
@@ -437,7 +443,7 @@
             autocomplete="tel"
           />
         </div>
-        <div class="field">
+        <div class="field" id="deliveryField">
           <label for="delivery">¿Cómo lo quieres?</label
           ><select id="delivery">
             <option value="domicilio">Domicilio</option>
@@ -495,7 +501,7 @@
           <small id="cashChange" role="status" aria-live="polite"></small>
         </div>
         <div id="digital" class="paynote hide"></div>
-        <div class="field">
+        <div class="field" id="notesField">
           <label for="notes">Notas</label
           ><textarea
             id="notes"
@@ -516,7 +522,7 @@
         <button class="primary send" id="send" type="submit" form="checkout">
           Enviar pedido por WhatsApp ↗
         </button>
-        <p class="send-help">
+        <p class="send-help" id="checkoutHelp">
           WhatsApp abrirá el mensaje listo. Para enviarlo al negocio, toca Enviar dentro de WhatsApp.
         </p>
       </div>
@@ -533,6 +539,7 @@
 
     <script defer src="./shared/daily-pricing.js"></script>
     <script defer src="./shared/catalog.js"></script>
+    <script defer src="./shared/order-channels.js"></script>
     <script defer src="./pricing.js"></script>
     <script defer src="./shared/menu-schema.js"></script>
     <script defer src="./shared/site-pages.js"></script>
@@ -545,6 +552,7 @@
     <script defer src="./christmas.js"></script>
     <script defer src="./drop-day.js"></script>
     <script defer src="./store-firebase.js"></script>
+    <script defer src="./order-mode.js"></script>
     <script defer src="./hero-scene.js"></script>
     <script defer src="./site-navigation.js"></script>
     <script defer src="./storefront-catalog.js"></script>

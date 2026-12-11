@@ -3,6 +3,17 @@
 .delivery-location { padding: 16px; margin-block: 12px 20px; border: 1px solid var(--ice); border-radius: 18px; background: color-mix(in srgb, var(--ice) 7%, transparent); }
 .delivery-location p { margin: 12px 0 8px; line-height: 1.55; }
 .delivery-location small { display: block; margin-top: 10px; line-height: 1.5; }
+.table-banner > div {
+  margin-top: var(--bi-space-2);
+  padding: var(--bi-space-3);
+  border: 1px solid var(--bi-line);
+  border-radius: var(--bi-radius-control);
+  background: var(--bi-surface);
+  color: var(--bi-ink);
+}
+.table-banner p { margin: .25rem 0 0; color: var(--bi-muted); }
+.table-banner a { display: inline-flex; align-items: center; min-height: 44px; color: var(--bi-frost); }
+.order-honeypot { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .delivery-location [id="locationActions"] { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 18px; }
 .location-map { color: var(--ice); min-height: 44px; display: inline-flex; align-items: center; }
 .text-action { min-height: 44px; padding: 8px 2px; color: inherit; background: none; border: 0; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
