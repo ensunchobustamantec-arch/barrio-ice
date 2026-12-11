@@ -451,11 +451,6 @@
         color: var(--muted);
         font-size: 0.65rem;
       }
-      .size:hover:not(:disabled) {
-        background: var(--flavor);
-        color: #07131d;
-        border-color: var(--ink);
-      }
       .size:disabled {
         cursor: not-allowed;
       }

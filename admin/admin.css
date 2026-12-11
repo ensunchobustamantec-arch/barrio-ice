@@ -19,7 +19,6 @@ body {background-image:radial-gradient(ellipse at top,#123e54,transparent 65%),r
 .order{border-left:4px solid var(--ticket-accent);border-bottom-style:dashed}
 .admin-nav .tab.active{box-shadow:0 0 20px #5bc0eb33}
 @media(hover:hover){.admin-nav .tab:hover,.order button:hover{transform:translateY(-2px)}}
-@media(prefers-reduced-motion:no-preference){#adminView>.card,#adminView>.admin-grid{animation:panel-arrive 240ms ease-out}@keyframes panel-arrive{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}}
 
 :root[data-theme="dark"] {
   color-scheme: dark;
@@ -34,6 +33,45 @@ body {background-image:radial-gradient(ellipse at top,#123e54,transparent 65%),r
   --danger: #ff929d;
   --success: #83e1b2;
   --shadow: 0 16px 46px rgb(0 0 0 / 28%);
+}
+
+#adminView[data-tab="menu"] {
+  --surface: var(--bi-surface);
+  --text: var(--bi-ink);
+  --muted: var(--bi-muted);
+  --line: var(--bi-line);
+  --accent: var(--bi-ice);
+  --danger: var(--bi-danger);
+  --success: var(--bi-success);
+  --shadow: var(--bi-shadow);
+}
+.catalog-color > label:first-child {
+  display: grid;
+  gap: var(--bi-space-1);
+}
+#adminView input[type="color"][data-product-color],
+#adminView input[type="color"][data-category-color] {
+  width: 100%;
+  min-height: 44px;
+  padding: .3rem;
+  border-radius: var(--bi-radius-control);
+  cursor: pointer;
+}
+.catalog-color .check { min-height: 44px; }
+.category-colors {
+  min-inline-size: 0;
+  margin: var(--bi-space-5) 0 var(--bi-space-3);
+  padding: var(--bi-space-3);
+  border: 1px solid var(--bi-line);
+  border-radius: var(--bi-radius-card);
+}
+.category-colors legend { padding-inline: var(--bi-space-1); color: var(--bi-frost); }
+
+@media (prefers-reduced-motion: no-preference) {
+  #adminView[data-tab-changing] {
+    animation: panel-arrive var(--bi-duration-enter) var(--bi-ease-out) both;
+  }
+  @keyframes panel-arrive { from { opacity: .5; } to { opacity: 1; } }
 }
 
 * {

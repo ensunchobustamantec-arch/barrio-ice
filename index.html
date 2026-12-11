@@ -111,6 +111,7 @@
       rel="stylesheet"
     />
     <link rel="stylesheet" href="./styles.css" />
+    <link rel="stylesheet" href="./design-tokens.css" />
     <link rel="stylesheet" href="./layout.css" />
     <link rel="stylesheet" href="./catalog.css" />
     <link rel="stylesheet" href="./site.css" />
@@ -185,7 +186,7 @@
         <nav id="catalogFilters" class="catalog-filters" aria-label="Categorías de productos">
           <button type="button" data-category="all" aria-pressed="true">Todo</button><button type="button" data-category="flavors" aria-pressed="false" hidden>Granizados</button><button type="button" data-category="combos" aria-pressed="false" hidden>Combos</button><button type="button" data-category="drinks" aria-pressed="false" hidden>Bebidas</button>
         </nav>
-        <p id="catalogResults" role="status" aria-live="polite">Cargando la carta…</p>
+        <p id="catalogResults" class="loading-result" role="status" aria-live="polite"><span class="skeleton-line" aria-hidden="true"></span><span class="catalog-sr-only">Cargando la carta…</span></p>
         <div id="catalogLoadError" class="notice" role="alert" hidden>No pudimos actualizar la carta. Revisa tu conexión y vuelve a intentarlo. <button id="retryCatalog" class="text-action" type="button">Reintentar</button></div>
       </section>
       <section class="section shell" id="sabores">
@@ -194,7 +195,7 @@
             <h2>Sabores de hoy</h2>
             <p id="promoText">Elige el tamaño y el frío se va al pedido.</p>
           </div>
-          <span class="status" id="shopStatus">Cargando…</span>
+          <span class="status" id="shopStatus"><span class="skeleton-line" aria-hidden="true"></span><span class="catalog-sr-only">Consultando el horario…</span></span>
         </div>
         <div class="week" id="week"></div>
         <div class="catalog-scene">

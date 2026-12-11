@@ -31,6 +31,7 @@
       button.setAttribute("aria-pressed", String(button.dataset.category === category));
     }
     surprise.disabled = !visible.some(product => product.available);
+    result.classList.remove("loading-result");
     result.textContent = visible.length ? visible.length + (visible.length === 1 ? " producto en la carta de hoy" : " productos en la carta de hoy") : "No encontramos productos. Prueba otro nombre o categoría.";
     document.getElementById("catalogo").classList.toggle("catalog-empty", !visible.length);
     return visible;
@@ -92,6 +93,7 @@
     error.hidden = false;
     if (!loaded) {
       result.textContent = "La carta no está disponible por el momento.";
+      result.classList.remove("loading-result");
       for (const id of Object.values(sections)) document.getElementById(id).hidden = true;
     }
   });

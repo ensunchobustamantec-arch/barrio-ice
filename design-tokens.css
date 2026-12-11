@@ -1,0 +1,30 @@
+:root {
+  --bi-night: #06121c;
+  --bi-paper: #0b1b27;
+  --bi-surface: #102635;
+  --bi-line: #315162;
+  --bi-ink: #f2fbff;
+  --bi-muted: #aac1cc;
+  --bi-ice: #5bc0eb;
+  --bi-frost: #c6efff;
+  --bi-action: #ffd447;
+  --bi-success: #6ce6b2;
+  --bi-danger: #ff929d;
+  --bi-space-1: .5rem;
+  --bi-space-2: .75rem;
+  --bi-space-3: 1rem;
+  --bi-space-4: 1.5rem;
+  --bi-space-5: 2rem;
+  --bi-space-6: 3rem;
+  --bi-radius-control: 12px;
+  --bi-radius-card: 18px;
+  --bi-radius-sheet: 24px;
+  --bi-shadow: 0 16px 42px #0005;
+  --bi-glow: 0 0 24px color-mix(in srgb, var(--flavor, var(--bi-ice)) 42%, transparent);
+  --bi-font-body: Inter, system-ui, sans-serif;
+  --bi-font-display: "Saira Stencil One", Impact, sans-serif;
+  --bi-duration-press: 120ms;
+  --bi-duration-enter: 200ms;
+  --bi-duration-sheet: 280ms;
+  --bi-ease-out: cubic-bezier(.23, 1, .32, 1);
+}

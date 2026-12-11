@@ -23,7 +23,8 @@ const fakeStore = `class Store {
     data.dias = Object.fromEntries(Array.from({length:7},(_,day)=>[day,['Mora','Limón','Coco']]));
     data.promos = Object.fromEntries(Object.keys(data.promos).map(day=>[day,false]));
     data.bebidas = [{n:'Gaseosa',p:3000,icon:'Vaso'}];
-    data.combos = [{n:'Combo parche',d:'Dos productos',p:20000,items:[]}];
+    data.combos = [{n:'Combo parche',d:'Dos productos',p:20000,items:[],color:'#ae72f1'}];
+    data.categoryColors = {bebidas:'#23d5ab'};
     data.maps = 'https://maps.google.com/?q=Monteria'; this.menu = data;
     setTimeout(()=>cb(data),40); return this;
   }
@@ -160,6 +161,36 @@ async function main() {
         await page.locator("#confirmClearCart").click();
         await page.waitForFunction(() => !document.getElementById("sheet").classList.contains("open"));
         assert.equal(await page.locator("#cartTop .count").innerText(), "0");
+      }
+      if (width === 360) {
+        const mora = page.locator('#flavors .flavor').filter({ has: page.getByRole("heading", { name: "Mora", exact: true }) });
+        const coco = page.locator('#flavors .flavor').filter({ has: page.getByRole("heading", { name: "Coco", exact: true }) });
+        const drink = page.locator("#drinks .drink");
+        const combo = page.locator("#combos .combo");
+        assert.equal(await mora.locator(".selection-badge").isVisible(), false);
+        await mora.locator(".half-trigger").click();
+        await page.locator("#halfFlavorB").selectOption("Coco");
+        await page.locator("#halfAdd").click();
+        assert.equal(await mora.locator(".selection-badge").isVisible(), true);
+        assert.equal(await coco.locator(".selection-badge").isVisible(), true);
+        assert.equal(await coco.locator(".size.on").count(), 1);
+        await drink.locator("[data-drink]").click();
+        await combo.locator("[data-combo]").click();
+        assert.equal(await drink.evaluate(node => node.style.getPropertyValue("--flavor")), "#23d5ab");
+        assert.equal(await combo.evaluate(node => node.style.getPropertyValue("--flavor")), "#ae72f1");
+        const redraw = () => page.evaluate(() => window.__barrio.render());
+        await redraw();
+        assert.equal(await page.locator("#flavors .picked, #drinks .picked, #combos .picked").count(), 4);
+        await page.locator("#cartTop").click();
+        await page.locator('#lines [data-d="-1"]').first().click();
+        assert.equal(await page.locator("#flavors .picked").count(), 0);
+        await page.locator("#clearCart").click();
+        await page.locator("#confirmClearCart").click();
+        await page.waitForFunction(() => !document.querySelector(".picked"));
+        await page.emulateMedia({ reducedMotion: "reduce" });
+        await mora.locator('[data-size="0"]').click();
+        assert.equal(await mora.locator(".selection-badge i").evaluate(node => getComputedStyle(node).animationName), "none");
+        assert.equal(await page.locator("#cartTop").evaluate(node => node.getAnimations().length), 0);
       }
       assert.deepEqual(errors, [], `${width}: page errors`);
       assert.doesNotMatch(JSON.stringify(await context.storageState()), /8\.75|-75\.88|latitude|longitude/, "Coordinates must not enter storage");

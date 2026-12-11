@@ -10,6 +10,7 @@
   };
   const ADMIN_UID = "NDdEIdTQiqMS947ENRr7aEq1i6B3";
   const APP_CHECK_SITE_KEY = "";
+  const CATALOG_COLORS = { cat: "#5bc0eb", bebidas: "#5bc0eb", combos: "#ffd447" };
   const DEFAULTS = {
     whatsapp: "573023489776",
     domicilio: 3000,
@@ -141,6 +142,13 @@
     return "$" + Math.round(Number(value) || 0).toLocaleString("es-CO");
   }
 
+  function catalogColor(menu, group, product) {
+    for (const value of [product?.color, product?.c, menu.categoryColors?.[group]]) {
+      if (typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value)) return value;
+    }
+    return CATALOG_COLORS[group];
+  }
+
   function mergeMenu(data) {
     const source = data && typeof data === "object" ? data : {};
     const pagos = Object.assign({}, DEFAULTS.pagos, source.pagos || {});
@@ -158,6 +166,7 @@
       agotados: source.agotados || {},
       promos: Object.assign({}, DEFAULTS.promos, source.promos || {}),
       funcionesNuevas: Object.assign({}, DEFAULTS.funcionesNuevas, source.funcionesNuevas || {}),
+      categoryColors: { ...(source.categoryColors || {}) },
     });
 
     if (!menu.precios.jueves) menu.precios.jueves = [...menu.precios.semana];
@@ -198,6 +207,7 @@
     APP_CHECK_SITE_KEY,
     DEFAULTS,
     mergeMenu,
+    catalogColor,
     now,
     dateKey,
     esc,
