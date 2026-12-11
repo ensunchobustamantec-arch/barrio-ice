@@ -57,6 +57,32 @@ test("Un pedido histórico se resuelve por nombre y tamaño y una presentación 
   assert.equal(catalog.resolve(drink, catalog.products(updated), updated, 1), null);
 });
 
+test("La carta distingue cambios reales y acepta los mismos mapas de Firestore en distinto orden", () => {
+  const legacy = mergeMenu({
+    cat: [{ n: "Lulo", c: "#123456", presentations: [{ id: "m", label: "Mediano", price: 7000 }] }, { n: "Mora" }],
+    categoryColors: { cat: "#112233", bebidas: "#445566" },
+    agotados: { viernes: ["Mora"], lunes: ["Lulo"] },
+  });
+  const reordered = mergeMenu({ ...legacy,
+    cat: [{ presentations: [{ price: 7000, label: "Mediano", id: "m" }], c: "#123456", n: "Lulo" }, { n: "Mora" }],
+    categoryColors: { bebidas: "#445566", cat: "#112233" },
+    agotados: { lunes: ["Lulo"], viernes: ["Mora"] },
+  });
+  assert.notEqual(JSON.stringify(legacy.cat), JSON.stringify(reordered.cat));
+  assert.equal(catalog.revisionKey(legacy), catalog.revisionKey(reordered));
+  assert.notEqual(catalog.revisionKey(legacy), catalog.revisionKey({ ...legacy, cat: [...legacy.cat].reverse() }));
+  const changed = structuredClone(reordered);
+  changed.cat[0].presentations[0].price += 1000;
+  assert.notEqual(catalog.revisionKey(legacy), catalog.revisionKey(changed));
+
+  const published = { ...legacy, catalogRevision: "saved" };
+  const revision = catalog.revisionKey(published);
+  assert.equal(revision, catalog.revisionKey({ ...reordered, catalogRevision: "saved" }));
+  assert.notEqual(revision, catalog.revisionKey({ ...published, catalogRevision: "newer" }));
+  assert.notEqual(revision, catalog.revisionKey({ ...published, agotados: { ...published.agotados, viernes: [] } }));
+  assert.notEqual(revision, catalog.revisionKey({ ...published, dias: { ...published.dias, 1: [] } }));
+});
+
 function firestoreValue(value) {
   if (value === null) return { nullValue: null };
   if (Array.isArray(value)) return { arrayValue: { values: value.map(firestoreValue) } };

@@ -6,7 +6,7 @@
   const dialog = $("catalogEditor"), entryDialog = $("catalogEntryEditor");
   const list = $("catalogEditorList"), form = $("catalogEntryForm"), fields = $("catalogEntryFields");
   const actions = dialog.querySelector(".site-editor-save");
-  let data, baseline, original, menu, save, makeId, current, revision;
+  let data, baseline, menu, save, makeId, current, revision;
   let view = "products", filter = "", selected = new Set(), saving = false;
   const groups = Object.keys(model.TYPES);
   const kindLabels = { cat: "Granizado", bebidas: "Bebida o acompañante", combos: "Combo" };
@@ -28,15 +28,6 @@
   const category = (id) => data.categories.find((row) => row.id === id);
   const variants = (item, group) => model.presentations(item, group, menu).map(({ id, label, dailySize, price, active }) =>
     dailySize ? { id, label, dailySize, active } : { id, label, price, active });
-
-  function backup() {
-    const url = URL.createObjectURL(new Blob([JSON.stringify(original, null, 2)], { type: "application/json" }));
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = "barrio-ice-carta-respaldo-" + window.BarrioShared.dateKey() + ".json";
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  }
 
   function productRows() {
     const rows = filteredProducts();
@@ -340,7 +331,6 @@
     const productRow = find(target.closest("[data-product-id]")?.dataset.productId);
     switch (action) {
       case "close": dialog.close(); return;
-      case "backup": backup(); return;
       case "save": publish(); return;
       case "new": editProduct(); return;
       case "edit": editProduct(productRow); return;
@@ -371,7 +361,6 @@
     const status = $("catalogEditorStatus");
     data.alcoholWarning = model.warning({ alcoholWarning: $("editAlcoholWarning").value });
     if (JSON.stringify(data) === baseline) { status.textContent = "No hay cambios para guardar."; return; }
-    if (!menu.catalogRevision) backup();
     saving = true;
     list.inert = actions.inert = true;
     status.textContent = "Guardando carta…";
@@ -383,7 +372,7 @@
       status.textContent = "Carta publicada.";
     } catch (error) {
       status.textContent = error.code === "catalog-conflict"
-        ? "La carta cambió en otra sesión. Descarga tu respaldo y vuelve a abrir el editor."
+        ? "La carta se actualizó mientras editabas. Anota tus cambios antes de cerrar y abre el editor de nuevo."
         : "No pudimos guardar la carta. Revisa la conexión e inténtalo de nuevo.";
     } finally {
       saving = false;
@@ -399,12 +388,9 @@
       save = onSave;
       makeId = newId;
       revision = model.revisionKey(config);
-      original = structuredClone(Object.fromEntries(["categories", ...groups, "dias", "agotados", "catalogRevision", "alcoholWarning"]
-        .filter((key) => config[key] !== undefined).map((key) => [key, config[key]])));
-      data = { ...structuredClone(original), categories: model.categories(config),
+      data = { ...Object.fromEntries(groups.map((group) => [group, structuredClone(config[group])])), categories: model.categories(config),
         dias: Object.assign(Object.fromEntries(days.map((_, index) => [index, []])), structuredClone(config.dias || {})),
         agotados: structuredClone(config.agotados || {}), alcoholWarning: model.warning(config) };
-      delete data.catalogRevision;
       for (const group of groups) data[group] = data[group].map((item) => ({
         ...item, id: item.id || makeId(), categoryId: model.categoryId(item, group), presentations: variants(item, group),
       }));
