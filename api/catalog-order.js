@@ -7,6 +7,12 @@ const { connect, serviceAccount, write } = require("../server/firestore-rest.js"
 const tables = require("../server/table-orders.js");
 const maxSubtotal = 2000000;
 
+function logTableFailure(error) {
+  if (error.status && error.status < 500) return;
+  // Log only fixed diagnostic codes, never credentials, QR tokens or provider error messages.
+  console.error("[qr-validation]", error.firestoreStage || "table-order", error.upstreamStatus || "", error.upstreamCode || "");
+}
+
 function isOpen(menu, day, now) {
   const status = menu.aperturaManual || (menu.cerradaManual ? "cerrada" : "horario");
   if (status === "abierta") return true;
@@ -95,12 +101,12 @@ async function handler(req, res) {
     try {
       const ref = tables.reference(req.query);
       const account = serviceAccount();
-      if (!account) return res.status(503).json({ code: "table-unavailable" });
       const db = await connect({ account });
       const menu = await db.read("tienda/menu");
       if (!menu) return res.status(503).json({ code: "menu-unavailable" });
       return res.status(200).json({ mesa: await tables.verifyTable(db, menu, ref) });
     } catch (error) {
+      logTableFailure(error);
       return res.status(error.status || 503).json({ code: error.status ? error.code : "table-unavailable" });
     }
   }
@@ -124,7 +130,6 @@ async function handler(req, res) {
     if (local) {
       const ref = tables.reference(body);
       const account = serviceAccount();
-      if (!account) return res.status(503).json({ code: "table-unavailable" });
       const db = await connect({ account });
       return await tables.placeTableOrder({ db, account, req, ref, attempt: body.attempt, respond,
         confirm: (menu, mesa) => makeOrder(body, menu, mesa) });
@@ -140,7 +145,8 @@ async function handler(req, res) {
     if (!response.ok) return res.status(503).json({ code: "firebase-write" });
     return respond(id, order, 201);
   } catch (error) {
-    return res.status(error.status || 503).json({ code: error.status ? error.code : "catalog-unavailable" });
+    if (local) logTableFailure(error);
+    return res.status(error.status || 503).json({ code: error.status ? error.code : local ? "table-unavailable" : "catalog-unavailable" });
   }
 }
 
