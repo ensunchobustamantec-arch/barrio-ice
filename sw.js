@@ -22,8 +22,8 @@ const SHELL = [
   "/theme-init.js",
   "/intro.js",
   "/frozen-ui.js",
-  "/assets/brand/logo-dark.webp",
-  "/assets/brand/logo-dark-mobile.webp",
+  "/assets/brand/logo-hero.webp",
+  "/assets/brand/logo-mark-96.webp",
   "/intro.css",
   "/pricing.js",
   "/shared/daily-pricing.js",
@@ -105,7 +105,7 @@ async function networkFirst(request, cacheName, timeout = 4000) {
 
 async function staleWhileRevalidate(request, cacheName) {
   const cache = await caches.open(cacheName);
-  const cached = await cache.match(request);
+  const cached = (await cache.match(request)) || (await caches.match(request));
   const network = fetch(request)
     .then((response) => {
       if (response.ok) cache.put(request, response.clone());
@@ -141,6 +141,10 @@ self.addEventListener("fetch", (event) => {
   }
 
   if (["image", "font"].includes(request.destination)) {
-    event.respondWith(staleWhileRevalidate(request, CACHE_IMG));
+    event.respondWith(staleWhileRevalidate(request, CACHE_IMG).then(response =>
+      response.type === "error" && /\/logo-mark-(96|192|320)\.webp$/.test(url.pathname)
+        ? caches.match("/assets/brand/logo-mark-96.webp").then(fallback => fallback || response)
+        : response,
+    ));
   }
 });

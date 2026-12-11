@@ -13,9 +13,13 @@
   const HERO_SPARK = { left: 78.88, top: 16.19 };
 
   function applyBrandTheme() {
-    const theme = "dark";
     document.querySelectorAll("img[data-brand]").forEach((image) => {
-      const next = `/assets/brand/${image.dataset.brand}-${theme}.webp`;
+      const mark = image.dataset.brand === "logo-mark";
+      const next = mark ? "/assets/brand/logo-mark-96.webp" : "/assets/brand/logo-hero.webp";
+      if (mark) {
+        image.sizes = image.closest(".brand") ? "(min-width: 700px) 60px, 46px" : "132px";
+        image.srcset = "/assets/brand/logo-mark-96.webp 96w, /assets/brand/logo-mark-192.webp 192w, /assets/brand/logo-mark-320.webp 320w";
+      }
       if (image.getAttribute("src") !== next) image.setAttribute("src", next);
     });
   }
