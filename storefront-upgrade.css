@@ -118,6 +118,72 @@
   .flavor .cup::after { display: none; }
   .campaign-card { transition: opacity 120ms; }
 }
+
+[data-catalog-card]:is(.drink, .combo) { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--bi-space-1); }
+[data-catalog-card]:is(.drink, .combo) .product-copy { display: flex; align-items: center; gap: .8rem; }
+[data-catalog-card]:is(.drink, .combo) > .selection-badge { grid-column: 1; }
+[data-catalog-card] .product-details { min-width: 0; overflow-wrap: anywhere; }
+[data-catalog-card] .product-details p { margin: .35rem 0 0; color: var(--muted); font-size: .84rem; }
+.catalog-product-photo {
+  width: 4rem;
+  height: 4rem;
+  flex: 0 0 4rem;
+  object-fit: cover;
+  border-radius: var(--bi-radius-control);
+  background: var(--bi-surface);
+}
+.catalog-product-tags { display: flex; gap: .35rem; flex-wrap: wrap; margin-top: .35rem; }
+[data-catalog-card] .catalog-product-tags .tag {
+  position: static;
+  font-size: .64rem;
+  padding: .24rem .48rem;
+  border-radius: 999px;
+}
+.catalog-product-buy { margin-top: .8rem; min-width: 0; }
+.catalog-product-buy .sizes { grid-template-columns: repeat(var(--presentation-count, 3), minmax(0, 1fr)); margin-top: .4rem; }
+.catalog-product-buy .sizes:not([data-variants="3"])::before { display: none; }
+.catalog-product-buy .size { min-width: 0; min-height: 56px; overflow-wrap: anywhere; }
+.catalog-product-buy button { scroll-margin-block-start: calc(134px + var(--safe-t)); scroll-margin-block-end: calc(100px + var(--safe-b)); }
+.catalog-product-buy:has(.add) { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.catalog-quantity {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  min-height: 44px;
+  border: 1px solid var(--line);
+  background: var(--bi-night);
+  border-radius: var(--bi-radius-control);
+}
+.catalog-quantity button {
+  min-width: 44px;
+  min-height: 44px;
+  border: 0;
+  background: transparent;
+  color: var(--bi-frost);
+  font-size: 1.2rem;
+  touch-action: manipulation;
+}
+.catalog-quantity button:active { opacity: .65; }
+.catalog-quantity button:disabled { opacity: .35; }
+.catalog-quantity output { min-width: 2ch; text-align: center; font-weight: 800; font-variant-numeric: tabular-nums; }
+.catalog-filters button[aria-pressed="true"] { border-color: var(--chip-color, var(--bi-ice)); }
+.catalog-filters button::before { background: var(--chip-color, var(--bi-ice)); }
+.catalog-alcohol { margin-block: .5rem 0; color: var(--bi-muted); font-size: .75rem; }
+.catalog-filter-bar {
+  position: sticky;
+  top: calc(70px + var(--safe-t));
+  z-index: 5;
+  background: var(--bi-night);
+  border-bottom: 1px solid var(--bi-line);
+}
+.catalog-filter-bar .catalog-filters { padding-block: .4rem; overscroll-behavior-x: contain; }
+[data-category-section] { padding-block: .75rem; }
+[data-category-section] > h3 { margin: .6rem 0 .8rem; font-size: clamp(1.4rem, 3vw, 2rem); overflow-wrap: anywhere; }
+.catalog-category-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); gap: var(--bi-space-3); }
+#halfClose { min-width: 46px; min-height: 46px; }
+@media (hover: hover) and (pointer: fine) {
+  .catalog-quantity button:hover:not(:disabled) { background: var(--bi-surface); border-radius: inherit; }
+}
 @media (max-height: 500px) { .sheet { height: calc(100dvh - 8px); } .checkout-dock .send-help { display: none; } .checkout-dock .total small { display: inline; } }
 
 .catalog-tools, #sabores, #drinks, #combos {
@@ -245,12 +311,7 @@
   65% { opacity: 1; transform: scale(1.24); }
   100% { opacity: 1; transform: none; }
 }
-:is(.drink, .combo):has(.selection-badge) {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  gap: var(--bi-space-1) var(--bi-space-2);
-}
-:is(.drink, .combo) > .selection-badge { grid-column: 2 / -1; margin: 0; }
+.drink > .selection-badge, .combo > .selection-badge { margin: 0; }
 .sizes .size.on, .half-trigger.on, .half-launch.on, .add.on {
   border-color: color-mix(in srgb, var(--flavor, var(--bi-ice)) 75%, var(--bi-ink));
   background: color-mix(in srgb, var(--flavor, var(--bi-ice)) 24%, var(--bi-paper));

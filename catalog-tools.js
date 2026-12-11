@@ -9,25 +9,40 @@
   const dialog = document.getElementById("surpriseDialog");
   const error = document.getElementById("catalogLoadError");
   const sections = { flavors: "sabores", combos: "combosSection", drinks: "drinksSection" };
+  const groups = { cat: "flavors", bebidas: "drinks", combos: "combos" };
+  const catalog = document.getElementById("catalogCategories");
   let category = "all";
   let products = [];
   let loaded = false;
   let lastSurprise = "";
+  let chipKey = "";
   const normalize = value => String(value).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("es");
+  function matchesCategory(product) {
+    return category === "all" || product.category === category ||
+      category === "promos" && (product.taggedPromo || product.group === "flavors" && plan().active);
+  }
   function apply() {
     const query = normalize(search.value.trim());
     clear.hidden = !search.value;
     const visible = [];
     for (const product of products) {
-      const matches = (category === "all" || category === product.category) && normalize(product.name + " " + product.description).includes(query);
+      const matches = matchesCategory(product) && product.searchText.includes(query);
       product.card.hidden = !matches;
       if (matches) visible.push(product);
     }
-    for (const [key, id] of Object.entries(sections)) {
-      document.getElementById(id).hidden = !visible.some(product => product.category === key);
+    if (menu.catalogRevision) {
+      document.getElementById("sabores").hidden = false;
+      document.getElementById("combosSection").hidden = document.getElementById("drinksSection").hidden = true;
+      for (const section of catalog.querySelectorAll("[data-category-section]")) {
+        section.hidden = !section.querySelector("[data-catalog-card]:not([hidden])");
+      }
+    } else {
+      for (const [key, id] of Object.entries(sections)) {
+        document.getElementById(id).hidden = !visible.some(product => product.group === key) &&
+          (key !== "flavors" || category !== "all" || Boolean(query) || products.some(product => product.group === key));
+      }
     }
     for (const button of filters.querySelectorAll("[data-category]")) {
-      button.hidden = button.dataset.category !== "all" && !products.some(product => product.category === button.dataset.category);
       button.setAttribute("aria-pressed", String(button.dataset.category === category));
     }
     surprise.disabled = !visible.some(product => product.available);
@@ -40,17 +55,31 @@
     loaded = true;
     error.hidden = true;
     products = [];
-    for (const key of Object.keys(sections)) {
-      const grid = document.getElementById(key);
-      for (const card of grid.querySelectorAll(":scope > article")) {
-        let item;
-        if (key === "flavors") item = flavor(card.querySelector("[data-flavor]")?.dataset.flavor);
-        else item = menu[key === "combos" ? "combos" : "bebidas"][+(card.querySelector("[data-combo],[data-drink]")?.dataset[key === "combos" ? "combo" : "drink"])];
-        if (!item || item.active === false) { card.hidden = true; continue; }
-        products.push({ card, category: key, name: item.n, description: item.d || "", available: key !== "flavors" || !sold(item.n) });
-      }
+    const categories = BarrioCatalog.categories(menu);
+    for (const card of document.querySelectorAll("#carta [data-catalog-card]")) {
+        const name = card.querySelector("h3").textContent;
+        products.push({ card, group: groups[card.dataset.group], category: card.dataset.categoryId, name,
+          searchText: normalize(card.textContent + " " + card.dataset.categoryName),
+          available: !card.classList.contains("sold"),
+          taggedPromo: [...card.querySelectorAll(".tag")].some((tag) => tag.textContent === "Promo"),
+        });
     }
-    if (category !== "all" && !products.some(product => product.category === category)) category = "all";
+    const visibleCategories = categories.filter((entry) => entry.active && products.some((product) =>
+      product.category === entry.id || entry.id === "promos" && (product.taggedPromo || product.group === "flavors" && plan().active)));
+    const key = JSON.stringify(visibleCategories);
+    if (key !== chipKey) {
+      chipKey = key;
+      filters.querySelectorAll('button:not([data-category="all"])').forEach((button) => button.remove());
+      visibleCategories.forEach((entry) => {
+        const chip = document.createElement("button");
+        chip.type = "button";
+        chip.dataset.category = entry.id;
+        chip.textContent = [entry.icon, entry.name].filter(Boolean).join(" ");
+        chip.style.setProperty("--chip-color", entry.color);
+        filters.append(chip);
+      });
+    }
+    if (category !== "all" && !visibleCategories.some((entry) => entry.id === category)) category = "all";
     if (dialog.open) { dialog.close(); toast("La carta se actualizó. Mira las opciones de hoy."); }
     apply();
   }
@@ -80,6 +109,11 @@
     if (!button || !loaded) return;
     category = button.dataset.category;
     apply();
+    if (filters.getBoundingClientRect().top <= (document.getElementById("storeHeader")?.getBoundingClientRect().bottom || 0) + 2) {
+      document.getElementById("sabores").scrollIntoView({ block: "start", behavior: "instant" });
+      if (document.getElementById("sabores").hidden)
+        document.getElementById(sections[products.find(matchesCategory)?.group])?.scrollIntoView({ block: "start", behavior: "instant" });
+    }
   });
   surprise.addEventListener("click", choose);
   document.getElementById("anotherSurprise").addEventListener("click", choose);

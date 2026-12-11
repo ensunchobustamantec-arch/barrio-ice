@@ -317,9 +317,7 @@ const server = http.createServer((request, response) => {
             [1920, 1080],
             [1440, 900],
           ];
-    for (const theme of process.env.VISUAL_QUICK === "1"
-      ? ["light"]
-      : ["dark"]) {
+    for (const theme of ["dark"]) {
       for (const [width, height] of dimensions) {
         console.log("Tienda", theme, width + "x" + height);
         const page = await browser.newPage({
@@ -873,9 +871,7 @@ const server = http.createServer((request, response) => {
         await page.close();
       }
     }
-    for (const theme of process.env.VISUAL_QUICK === "1"
-      ? ["light"]
-      : ["dark"]) {
+    for (const theme of ["dark"]) {
       for (const [label, viewport] of process.env.VISUAL_QUICK === "1"
         ? [
             ["movil", { width: 390, height: 844 }],
@@ -1068,6 +1064,7 @@ const server = http.createServer((request, response) => {
           assert.equal(await diagnostics.locator('[data-diagnostic="hours"]').getAttribute("class"), "diagnostic-ok");
           assert.ok(await diagnostics.locator("[data-diagnostic]").count() >= 9);
           const ownerConfig = await page.evaluate(() => localStorage.getItem("barrio-ice-visual-menu"));
+          const ownerOrders = await page.evaluate(() => localStorage.getItem("barrio-ice-visual-orders"));
           await page.locator("#editSitePages").click();
           const editor = page.locator("#sitePagesDialog");
           await editor.waitFor();
@@ -1122,6 +1119,65 @@ const server = http.createServer((request, response) => {
           await storePage.close();
           await editor.getByRole("button", { name: "Cerrar editor" }).click();
           await page.evaluate((value) => localStorage.setItem("barrio-ice-visual-menu", value), ownerConfig);
+          await page.locator('[data-admin-tab="menu"]').click();
+          await page.locator("#editCatalogV3").click();
+          const catalogEditor = page.locator("#catalogEditor");
+          await catalogEditor.getByRole("button", { name: "Categorías", exact: true }).click();
+          await catalogEditor.getByRole("button", { name: "Nueva categoría" }).click();
+          const editorEntry = page.locator("#catalogEntryEditor");
+          await editorEntry.getByLabel("Nombre").fill("Selección de prueba");
+          await editorEntry.getByLabel("Ícono o emoji").fill("🧊");
+          await editorEntry.getByLabel("Color", { exact: true }).fill("#7722cc");
+          await editorEntry.getByRole("button", { name: "Aplicar a la carta" }).click();
+          await catalogEditor.getByRole("button", { name: "Productos", exact: true }).click();
+          await catalogEditor.getByRole("button", { name: "Nuevo producto" }).click();
+          await editorEntry.getByLabel("Nombre").fill("Producto de prueba");
+          await editorEntry.locator('select[name="category"]').selectOption({ label: "Selección de prueba" });
+          await editorEntry.getByLabel("Visible en la carta").check();
+          await editorEntry.getByLabel("Solo mayores de 18").check();
+          await editorEntry.getByLabel("Popular", { exact: true }).check();
+          await editorEntry.getByLabel("Presentación", { exact: true }).first().fill("Media");
+          await editorEntry.getByLabel("Precio fijo en COP").first().fill("31000");
+          await editorEntry.getByRole("button", { name: "Añadir presentación" }).click();
+          await editorEntry.getByLabel("Presentación", { exact: true }).last().fill("Botella");
+          await editorEntry.getByLabel("Precio fijo en COP").last().fill("57000");
+          await editorEntry.getByRole("button", { name: "Aplicar a la carta" }).click();
+          const row = catalogEditor.locator("[data-product-id]").filter({ hasText: "Producto de prueba" });
+          await row.locator('input[name="picked"]').check();
+          await catalogEditor.locator('select[name="bulkPresentation"]').selectOption("Botella");
+          await catalogEditor.getByLabel("Nuevo precio en COP").fill("58000");
+          await catalogEditor.getByRole("button", { name: "Cambiar precios" }).click();
+          await catalogEditor.getByRole("button", { name: "Duplicar", exact: true }).click();
+          await catalogEditor.getByRole("button", { name: "Guardar carta" }).click();
+          await catalogEditor.getByText("Carta publicada.", { exact: true }).waitFor();
+          const published = await page.evaluate(() => JSON.parse(localStorage.getItem("barrio-ice-visual-menu")));
+          assert.equal(published.bebidas.find((entry) => entry.n === "Producto de prueba").presentations[1].price, 58000);
+          assert.equal(published.bebidas.find((entry) => entry.n === "Producto de prueba · copia").active, false);
+          assert.deepEqual(published.precios, JSON.parse(ownerConfig).precios);
+          const customer = await context.newPage();
+          await interceptFirebase(customer);
+          customer.on("pageerror", (error) => errors.push(error.stack || error.message));
+          await customer.goto(address + "/?e2e=1&intro=0#carta", { waitUntil: "domcontentloaded" });
+          const chip = customer.getByRole("button", { name: /Selección de prueba/ });
+          await chip.click();
+          const product = customer.locator("[data-catalog-card]").filter({ hasText: "Producto de prueba" });
+          assert.equal(await product.count(), 1);
+          assert.match(await product.innerText(), /Popular/);
+          await product.getByRole("button", { name: "Aumentar cantidad" }).click();
+          await product.getByRole("button", { name: /Botella/ }).click();
+          assert.equal(await product.locator(".selection-badge b").innerText(), "2");
+          await customer.locator("#cartTop").click();
+          await customer.locator("#ageBox").waitFor();
+          assert.match(await customer.locator("#lines").innerText(), /Botella/);
+          assert.match(await customer.locator("#lines").innerText(), /58\.000/);
+          await customer.close();
+          await catalogEditor.getByRole("button", { name: "Cerrar editor" }).click();
+          await page.evaluate((value) => localStorage.setItem("barrio-ice-visual-menu", value), ownerConfig);
+          await page.reload({ waitUntil: "domcontentloaded" });
+          await page.waitForFunction(() => !!window.__barrioAdminE2E);
+          await openAdmin();
+          await page.evaluate((value) => window.__barrioAdminE2E.replaceOrders(JSON.parse(value)), ownerOrders);
+          await page.locator('[data-admin-tab="settings"]').click();
           await page.locator("#themeSetting").selectOption("navidad");
           await page.locator('[data-feature="armador"]').uncheck();
           await page.locator("#promoSetting").fill("Mensaje de prueba");

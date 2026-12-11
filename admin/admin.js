@@ -97,7 +97,7 @@ function openNow() {
   );
 }
 function sold(name) {
-  return (menu.agotados?.[now().getDay()] || []).includes(name);
+  return flavor(name)?.soldOut === true || (menu.agotados?.[now().getDay()] || []).includes(name);
 }
 function allTodayFlavors() {
   return (menu.dias?.[now().getDay()] || [])
@@ -852,12 +852,16 @@ function beep() {
         old = item?.n,
         name = clean(input.value, 30);
       if (!item) return;
-      if (old && name && old !== name)
+      if (old && name && old !== name) {
         Object.keys(menu.dias || {}).forEach((day) => {
           menu.dias[day] = (menu.dias[day] || []).map((value) =>
             value === old ? name : value,
           );
         });
+        Object.keys(menu.agotados || {}).forEach((day) => {
+          menu.agotados[day] = (menu.agotados[day] || []).map((value) => value === old ? name : value);
+        });
+      }
       item.n = name || old;
     });
     document.querySelectorAll("[data-cat-cup-style]").forEach((input) => {
@@ -866,7 +870,7 @@ function beep() {
     });
     document.querySelectorAll("[data-cat-adult]").forEach((input) => {
       const item = menu.cat[+input.dataset.catAdult];
-      if (item) item.l = item.adulto = input.checked;
+      if (item) item.l = item.adulto = item.restringido_18 = input.checked;
     });
     document.querySelectorAll("[data-cat-active]").forEach((input) => {
       const item = menu.cat[+input.dataset.catActive];
@@ -890,7 +894,8 @@ function beep() {
   async function saveMenu(noteId) {
     syncCatalogFromControls();
     try {
-      await store.save(menu);
+      const field = { todaySaved: "agotados", menuSaved: "dias" }[noteId] || "";
+      await store.save(menu, field);
       welcomeNotice("Cambios guardados correctamente.", true);
       render();
       adminRender();
@@ -904,7 +909,9 @@ function beep() {
       );
       saveNotice(
         $(noteId),
-        "No se pudo guardar. Revisa la conexión e inténtalo de nuevo.",
+        error?.code === "catalog-conflict"
+          ? "La carta cambió en otra sesión. Vuelve a abrir el panel antes de guardar."
+          : "No se pudo guardar. Revisa la conexión e inténtalo de nuevo.",
         false,
       );
       return false;
@@ -1011,10 +1018,7 @@ function beep() {
           '">Eliminar</button></div>',
       )
       .join("");
-    $("adminView").innerHTML =
-      '<div class="admin-grid"><article class="card"><h2>Catálogo de sabores</h2><p>Edita nombre, color, edad mínima y disponibilidad.</p><div class="table-like">' +
-      catalog +
-      '</div><div class="row"><div class="field"><label for="newFlavorName">Nuevo sabor</label><input id="newFlavorName" maxlength="30"></div><div class="field"><label for="newFlavorColor">Color</label><input id="newFlavorColor" type="color" value="#5bc0eb"></div><div class="field"><label for="newFlavorCupStyle">Estilo del vaso</label><select id="newFlavorCupStyle"><option value="white">Blanco</option><option value="black">Negro Venom</option></select></div><label class="check"><input id="newFlavorAdult" type="checkbox"> +18</label><button class="secondary" id="addFlavorV4">Agregar</button></div></article><article class="card"><h2>Sabores por día</h2><div class="daypick">' +
+    const dailyCard = '<article class="card"><h2>Sabores por día</h2><div class="daypick">' +
       [1, 2, 3, 4, 5, 6, 0]
         .map(
           (day) =>
@@ -1046,11 +1050,43 @@ function beep() {
         .filter((day) => day !== selectedDay)
         .map((day) => '<option value="' + day + '">' + days[day] + "</option>")
         .join("") +
-      '</select></div><button class="secondary" id="copyDay">Copiar</button><button class="secondary" id="repeatYesterday">Repetir ayer</button></div><div class="save"><button class="primary" id="saveDayMenu">Guardar sabores</button><span class="saved" id="menuSaved"></span></div></article><article class="card"><h2>Precios</h2><div id="biXDailyPricing"></div></article><article class="card"><h2>Bebidas</h2><div class="table-like">' +
+      '</select></div><button class="secondary" id="copyDay">Copiar</button><button class="secondary" id="repeatYesterday">Repetir ayer</button></div><div class="save"><button class="primary" id="saveDayMenu">Guardar sabores</button><span class="saved" id="menuSaved"></span></div></article>';
+    $("adminView").innerHTML =
+      '<div class="admin-grid"><article class="card"><h2>Carta y presentaciones</h2><p>Organiza categorías y productos, y asigna un precio a cada presentación.</p><button class="primary" type="button" id="editCatalogV3">Editar carta</button></article>' +
+      (menu.catalogRevision
+        ? dailyCard + '<article class="card"><h2>Precios por día</h2><div id="biXDailyPricing"></div></article></div>'
+        : '<article class="card"><h2>Catálogo de sabores</h2><p>Edita nombre, color, edad mínima y disponibilidad.</p><div class="table-like">' +
+      catalog +
+      '</div><div class="row"><div class="field"><label for="newFlavorName">Nuevo sabor</label><input id="newFlavorName" maxlength="30"></div><div class="field"><label for="newFlavorColor">Color</label><input id="newFlavorColor" type="color" value="#5bc0eb"></div><div class="field"><label for="newFlavorCupStyle">Estilo del vaso</label><select id="newFlavorCupStyle"><option value="white">Blanco</option><option value="black">Negro Venom</option></select></div><label class="check"><input id="newFlavorAdult" type="checkbox"> +18</label><button class="secondary" id="addFlavorV4">Agregar</button></div></article>' + dailyCard + '<article class="card"><h2>Precios</h2><div id="biXDailyPricing"></div></article><article class="card"><h2>Bebidas</h2><div class="table-like">' +
       drinks +
       '</div><div class="row"><div class="field"><label for="newDrinkName">Nueva bebida</label><input id="newDrinkName"></div><div class="field"><label for="newDrinkPrice">Precio</label><input id="newDrinkPrice" type="number" min="0"></div><button class="secondary" id="addDrinkV4">Agregar bebida</button></div><h2 style="margin-top:22px">Combos</h2><div class="table-like">' +
       combos +
-      '</div><div class="form-grid"><div class="field"><label for="newComboName">Nombre del combo</label><input id="newComboName"></div><div class="field"><label for="newComboDescription">Descripción</label><input id="newComboDescription"></div><div class="field"><label for="newComboPrice">Precio</label><input id="newComboPrice" type="number" min="0"></div></div><button class="secondary" id="addComboV4">Agregar combo</button></article></div>';
+      '</div><div class="form-grid"><div class="field"><label for="newComboName">Nombre del combo</label><input id="newComboName"></div><div class="field"><label for="newComboDescription">Descripción</label><input id="newComboDescription"></div><div class="field"><label for="newComboPrice">Precio</label><input id="newComboPrice" type="number" min="0"></div></div><button class="secondary" id="addComboV4">Agregar combo</button></article></div>');
+    $("editCatalogV3").disabled = !menuLoaded;
+    $("editCatalogV3").onclick = () => {
+      if (session.role !== "owner") return;
+      window.BarrioCatalogEditor.open(menu, async (data, expected) => {
+        const revision = await store.saveCatalog(data, expected);
+        menu = BarrioShared.mergeMenu({ ...menu, ...data, catalogRevision: revision });
+        if (adminState.tab === "menu") menuView();
+        return { menu, revisionKey: window.BarrioCatalog.revisionKey(menu) };
+      }, firestoreId);
+    };
+    if (menu.catalogRevision) {
+      window.BarrioDailyPricingEditor.mount($("biXDailyPricing"), { menu, onSave: async (dailyPricing, half) => {
+        const previous = menu.dailyPricing, previousHalf = menu.mitadMitad;
+        menu.dailyPricing = dailyPricing;
+        menu.mitadMitad = half;
+        const saved = await saveMenu("priceSaved");
+        if (!saved) {
+          if (previous === undefined) delete menu.dailyPricing;
+          else menu.dailyPricing = previous;
+          menu.mitadMitad = previousHalf;
+        }
+        return saved;
+      } });
+      return;
+    }
     const catalogCard = [...document.querySelectorAll("#adminView .card")].find(
       (card) => card.querySelector("#newFlavorName"),
     );
@@ -1103,8 +1139,7 @@ function beep() {
       document.querySelectorAll("[data-cat-adult]").forEach((input) => {
         const item = menu.cat[+input.dataset.catAdult];
         if (item) {
-          item.l = input.checked;
-          item.adulto = input.checked;
+          item.l = item.adulto = item.restringido_18 = input.checked;
         }
       });
       document.querySelectorAll("[data-cat-active]").forEach((input) => {
@@ -1357,7 +1392,7 @@ function beep() {
     $("storeSwitch").onclick = async () => {
       menu.aperturaManual = openNow() ? "cerrada" : "abierta";
       menu.cerradaManual = menu.aperturaManual === "cerrada";
-      await saveMenu("todaySaved");
+      await saveMenu("storeStatusSaved");
     };
     $("editTodayFlavors").onclick = () => {
       selectedDay = day;
@@ -1889,6 +1924,7 @@ document.addEventListener("change", (event) => {
 
 function showLogin(error = "") {
   window.BarrioSiteEditor.close();
+  window.BarrioCatalogEditor.close();
   $("panel").classList.add("hide");
   $("login").classList.remove("hide");
   $("loginError").textContent = error;
@@ -2136,11 +2172,19 @@ function stopPanel() {
   showLogin();
 }
 
-function generalMenuFields(menu) {
+const catalogKeys = ["categories", "cat", "bebidas", "combos", "dias", "agotados", "alcoholWarning", "catalogRevision"];
+
+function generalMenuFields(menu, catalogPublished, availability) {
   const general = { ...menu };
   delete general.siteNavigation;
   delete general.locations;
+  if (catalogPublished) for (const key of catalogKeys) delete general[key];
+  if (catalogPublished && availability) general[availability] = menu[availability];
   return general;
+}
+
+function catalogConflict() {
+  return Object.assign(new Error("La carta cambió."), { code: "catalog-conflict" });
 }
 
 function makeLocalTestStore() {
@@ -2175,9 +2219,21 @@ function makeLocalTestStore() {
     ready: true,
     time: () => new Date(),
     getAllOrders: async () => [...orders],
-    save: async (value) => {
-      menu = BarrioShared.mergeMenu({ ...readMenu(), ...generalMenuFields(value) });
+    save: async (value, availability) => {
+      const current = readMenu();
+      if (!value.catalogRevision && current.catalogRevision) throw catalogConflict();
+      if (availability && (value.catalogRevision || "") !== (current.catalogRevision || "")) throw catalogConflict();
+      const fields = generalMenuFields(value, !!value.catalogRevision, availability);
+      menu = BarrioShared.mergeMenu({ ...current, ...fields });
       localStorage.setItem("barrio-ice-visual-menu", JSON.stringify(menu));
+    },
+    saveCatalog: async (data, expected) => {
+      const current = readMenu();
+      if (window.BarrioCatalog.revisionKey(BarrioShared.mergeMenu(current)) !== expected) throw catalogConflict();
+      const revision = firestoreId();
+      menu = BarrioShared.mergeMenu({ ...current, ...data, catalogRevision: revision });
+      localStorage.setItem("barrio-ice-visual-menu", JSON.stringify(menu));
+      return revision;
     },
     saveSitePages: async (changes) => {
       localStorage.setItem("barrio-ice-visual-menu", JSON.stringify({ ...readMenu(), ...changes }));
@@ -2336,9 +2392,26 @@ async function initializeFirebase() {
         cursor = snapshot.docs[snapshot.docs.length - 1];
       }
     },
-    save: (value) => {
-      const fields = generalMenuFields(value);
-      return dbSdk.setDoc(dbSdk.doc(db, "tienda", "menu"), fields, { mergeFields: Object.keys(fields) });
+    save: (value, availability) => {
+      const reference = dbSdk.doc(db, "tienda", "menu");
+      const fields = generalMenuFields(value, !!value.catalogRevision, availability);
+      return dbSdk.runTransaction(db, async (tx) => {
+        const snapshot = await tx.get(reference);
+        const current = snapshot.data()?.catalogRevision || "";
+        if ((!value.catalogRevision && current) || (availability && (value.catalogRevision || "") !== current)) throw catalogConflict();
+        tx.set(reference, fields, { mergeFields: Object.keys(fields) });
+      });
+    },
+    saveCatalog: (data, expected) => {
+      const reference = dbSdk.doc(db, "tienda", "menu");
+      const revision = firestoreId();
+      return dbSdk.runTransaction(db, async (tx) => {
+        const snapshot = await tx.get(reference);
+        if (window.BarrioCatalog.revisionKey(BarrioShared.mergeMenu(snapshot.data())) !== expected) throw catalogConflict();
+        const fields = { ...data, catalogRevision: revision };
+        tx.set(reference, fields, { mergeFields: Object.keys(fields) });
+        return revision;
+      });
     },
     saveSitePages: (changes) =>
       dbSdk.setDoc(dbSdk.doc(db, "tienda", "menu"), changes, { merge: true }),

@@ -34,8 +34,8 @@
       const card=old.closest('.flavor');
       const flavorName=card.querySelector('[data-flavor]')?.dataset.flavor;
       const item=typeof flavor==='function' ? flavor(flavorName) : null;
-      const photo=item?.image || item?.imagen;
-      if(typeof photo==='string' && (/^https:\/\//i.test(photo) || /^\/(?!\/)/.test(photo))){
+      const photo=window.BarrioCatalog?.photo(item?.image || item?.imagen);
+      if(photo){
         const img=new Image();img.width=140;img.height=190;img.alt='';img.loading='lazy';img.decoding='async';img.className='frozen-photo';
         img.onload=()=>old.replaceChildren(img);img.src=photo;
       }

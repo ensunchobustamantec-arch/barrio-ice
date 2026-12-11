@@ -8,8 +8,8 @@ const BarrioShared = window.BarrioShared;
         esc,
         clean,
         fmt,
-        catalogColor,
       } = BarrioShared;
+      const Catalog = window.BarrioCatalog;
       const $ = (x) => document.getElementById(x),
         $$ = (x) => [...document.querySelectorAll(x)],
         days = [
@@ -21,7 +21,6 @@ const BarrioShared = window.BarrioShared;
           "viernes",
           "sábado",
         ],
-        sizes = window.BarrioDailyPricing.getSizes(),
         states = ["Nuevo", "Preparando", "Listo", "En camino", "Entregado", "Cancelado"];
       const local = {
         get(k, f) {
@@ -41,8 +40,12 @@ const BarrioShared = window.BarrioShared;
         return BarrioShared.mergeMenu(data);
       }
       let menu = merge(), cart = [], store, pendingPromo = null, pricingKey = null;
-      const selectionMark = '<span class="selection-glow" aria-hidden="true"></span>' +
-        '<span class="selection-badge"><i aria-hidden="true">✓</i> En tu pedido <b></b></span>';
+      let catalogEntries = [];
+      const entryFor = (name) => catalogEntries.find((entry) => entry.group === "cat" && entry.item.n === name);
+      const menuDay = () => now().getDay();
+      const variantsFor = (entry) => entry ? Catalog.presentations(entry.item, entry.group, menu, menuDay()) : [];
+      const isAvailable = (entry) => entry && Catalog.available(entry, menu, menuDay());
+      const compatibleFlavors = (variant) => variant?.active ? Catalog.choices(catalogEntries, variant, menu, menuDay()) : [];
       function plan(d) {
         const result = BarrioIcePricing.planForDay(d, menu);
         return {
@@ -73,12 +76,11 @@ const BarrioShared = window.BarrioShared;
         return menu.cat.find((x) => x.n === n);
       }
       function sold(n) {
-        return (menu.agotados[now().getDay()] || []).includes(n);
+        return !isAvailable(entryFor(n));
       }
       function availableHalfFlavors() {
-        return (menu.dias[now().getDay()] || [])
-          .map(flavor)
-          .filter((item) => item && item.active !== false && !sold(item.n));
+        return catalogEntries.filter((entry) => entry.group === "cat" && isAvailable(entry) &&
+          variantsFor(entry).some((variant) => variant.active)).map((entry) => entry.item);
       }
       function renderHalfPicker() {
         const button = $("halfLaunch"),
@@ -86,8 +88,7 @@ const BarrioShared = window.BarrioShared;
           second = $("halfFlavorB"),
           flavors = availableHalfFlavors();
         if (!button || !first || !second) return;
-        const sizeSelect = $("halfSize"), selectedSize = sizeSelect?.value || "0";
-        if (sizeSelect) { sizeSelect.innerHTML = sizes.map((size, index) => '<option value="' + index + '">' + esc(size) + '</option>').join(""); sizeSelect.value = selectedSize; }
+        const focused = first.value;
         button.classList.toggle(
           "hide",
           menu.mitadMitad === false || flavors.length < 2,
@@ -97,23 +98,25 @@ const BarrioShared = window.BarrioShared;
           .join("");
         first.innerHTML = options;
         second.innerHTML = options;
-        if (flavors.length > 1) {
-          second.value = flavors[1].n;
-          first.value = flavors[0].n;
-        }
+        if (flavors.some((item) => item.n === focused)) first.value = focused;
         syncHalfPicker();
       }
       function syncHalfPicker() {
-        const first = flavor($("halfFlavorA")?.value),
-          second = flavor($("halfFlavorB")?.value),
-          size = +($("halfSize")?.value || 0),
-          addButton = $("halfAdd");
-        if (!addButton) return;
-        const same = first && second && first.n === second.n;
-        addButton.disabled = !first || !second || same;
-        addButton.textContent = "Agregar al pedido · " + fmt(plan().p[size]);
+        const first = entryFor($("halfFlavorA").value), secondField = $("halfFlavorB"), size = $("halfSize");
+        const prior = size.value, priorSecond = secondField.value;
+        const variants = variantsFor(first).filter((variant) => compatibleFlavors(variant).some((other) => other !== first));
+        size.innerHTML = variants.map((variant, index) => '<option value="' + index + '" data-variant="' + esc(variant.id) +
+          '">' + esc(variant.label) + "</option>").join("");
+        if ([...size.options].some((option) => option.value === prior)) size.value = prior;
+        const variant = variants[Number(size.value)];
+        const secondChoices = compatibleFlavors(variant).filter((other) => other !== first);
+        secondField.innerHTML = secondChoices.map(({ item }) => '<option value="' + esc(item.n) + '">' + esc(item.n) + "</option>").join("");
+        if (secondChoices.some(({ item }) => item.n === priorSecond)) secondField.value = priorSecond;
+        const second = entryFor(secondField.value);
+        $("halfAdd").disabled = !variant || !second;
+        $("halfAdd").textContent = variant ? "Agregar al pedido · " + fmt(variant.price) : "Sin presentaciones compatibles";
         $("halfAgeNote").textContent =
-          first?.l || first?.adulto || second?.l || second?.adulto
+          first?.adult || second?.adult
             ? "Uno de los sabores tiene licor. Al enviar el pedido confirmarás que eres mayor de 18 años."
             : "";
       }
@@ -130,39 +133,13 @@ const BarrioShared = window.BarrioShared;
         else dialog.removeAttribute("open");
       }
       function addHalfMix() {
-        const firstName = $("halfFlavorA").value,
-          secondName = $("halfFlavorB").value,
-          size = +$("halfSize").value,
-          first = flavor(firstName),
-          second = flavor(secondName);
-        if (
-          menu.mitadMitad === false ||
-          !first ||
-          !second ||
-          firstName === secondName ||
-          sold(firstName) ||
-          sold(secondName)
-        ) {
+        const first = entryFor($("halfFlavorA").value), second = entryFor($("halfFlavorB").value);
+        const variant = variantsFor(first).find((item) => item.id === $("halfSize").selectedOptions[0]?.dataset.variant);
+        if (menu.mitadMitad === false || !isAvailable(first) || first === second || !compatibleFlavors(variant).includes(second)) {
           syncHalfPicker();
           return;
         }
-        const names = [firstName, secondName],
-          keyNames = [...names].sort().join("|");
-        add(
-          {
-            k: "half:" + size + ":" + keyNames,
-            n: "Granizado mitad y mitad",
-            s: sizes[size],
-            p: +plan().p[size],
-            q: 1,
-            g: true,
-            tipo: "granizado",
-            sabores: names,
-            adulto: [first, second].some((item) => !!(item.l || item.adulto)),
-            giftFlavor: firstName,
-          },
-          $("halfLaunch"),
-        );
+        add(Catalog.line(first, variant, { second }), $("halfLaunch"));
         closeHalfPicker();
       }
       function savedOrders() {
@@ -201,7 +178,6 @@ const BarrioShared = window.BarrioShared;
           .join("");
       }
       function render() {
-        sizes.splice(0, sizes.length, ...window.BarrioDailyPricing.getSizes(menu));
         const nextPricingKey = JSON.stringify([window.BarrioDailyPricing.dateKey(), plan().g, plan().p]);
         const pricesChanged = pricingKey !== null && pricingKey !== nextPricingKey;
         pricingKey = nextPricingKey;
@@ -240,97 +216,16 @@ const BarrioShared = window.BarrioShared;
             );
           })
           .join("");
-        let today = menu.dias[day] || [];
-        $("flavors").innerHTML = today.length
-          ? today
-              .map((n) => {
-                  let f = flavor(n) || { n: n, c: "#5bc0eb" },
-                  off = sold(n),
-                  tag = off
-                    ? '<span class="tag soldout">AGOTADO</span>'
-                    : f.l || f.adulto
-                      ? '<span class="tag adult">+18 · LICOR</span>'
-                      : '<span class="tag">HOY HAY</span>';
-                return (
-                  '<article class="flavor ' +
-                  (off ? "sold" : "") +
-                  '" style="--flavor:' +
-                  catalogColor(menu, "cat", f) +
-                  '">' +
-                  tag +
-                  '<span class="cup"><i class="straw"></i><i class="rim"></i>' +
-                  '<i class="glass"><i class="fill"></i></i></span><h3>' +
-                  esc(f.n) +
-                  "</h3><small>" +
-                  (f.l || f.adulto
-                    ? "Con licor · solo mayores de edad"
-                    : "Granizado bien frío") +
-                  '</small><div class="sizes">' +
-                  sizes
-                    .map(
-                      (s, i) =>
-                        '<button class="size" data-flavor="' +
-                        esc(f.n) +
-                        '" data-size="' +
-                        i +
-                        '" ' +
-                        (off ? "disabled" : "") +
-                        ">" +
-                        s +
-                        "<span>" +
-                        fmt(p.p[i]) +
-                        "</span></button>",
-                    )
-                    .join("") +
-                  "</div>" + selectionMark + "</article>"
-                );
-              })
-              .join("")
-          : '<p class="notice">Hoy aún no hay sabores publicados. Escríbenos y miramos qué salió del congelador.</p>';
+        catalogEntries = Catalog.products(menu);
+        const today = (menu.dias[day] || []).map(entryFor).filter((entry) => entry?.visible);
+        window.BarrioStorefrontCatalog.draw(menu, catalogEntries, day);
         renderHalfPicker();
         renderOrderHistory();
-        let first = flavor(today[0]);
-        $("daily").textContent = first
-          ? "Sabor del día: " + first.n
-          : "Sabor del día";
+        const first = today[0]?.item;
+        $("daily").textContent = first ? "Sabor del día: " + first.n : "Sabor del día";
         $("dailyCopy").textContent = first
-          ? (first.l ? "Para mayores de 18." : "Para todo el parche.") +
-            " Hoy está sonando duro."
+          ? (Catalog.adult(first) ? "Para mayores de 18." : "Para todo el parche.") + " Hoy está sonando duro."
           : "Vuelve pronto a mirar qué salió del congelador.";
-        $("drinks").innerHTML = menu.bebidas
-          .map(
-            (b, i) =>
-              '<article class="drink" style="--flavor:' + catalogColor(menu, "bebidas", b) + '"><i class="drink-icon">' +
-              esc(b.icon || String.fromCodePoint(0x1f9ca)) +
-              "</i><div><h3>" +
-              esc(b.n) +
-              (b.adulto ? ' <span class="tag adult">+18</span>' : "") +
-              "</h3><p>" +
-              fmt(b.p) +
-              (b.adulto ? " · Solo mayores de edad" : "") +
-              '</p></div><button class="add" data-drink="' +
-              i +
-              '" aria-label="Agregar ' +
-              esc(b.n) +
-              '">+</button>' + selectionMark + '</article>',
-          )
-          .join("");
-        $("combos").innerHTML = menu.combos
-          .map(
-            (c, i) =>
-              '<article class="combo" style="--flavor:' + catalogColor(menu, "combos", c) + '"><i class="drink-icon">' + String.fromCodePoint(0x1f91d) + '</i><div><h3>' +
-              esc(c.n) +
-              "</h3><p>" +
-              esc(c.d) +
-              " · " +
-              fmt((c.items || []).reduce((a, x) => a + x.p, 0)) +
-              '</p></div><button class="add" data-combo="' +
-              i +
-              '" aria-label="Agregar ' +
-              esc(c.n) +
-              '">+</button>' + selectionMark + '</article>',
-          )
-          .join("");
         let wa = String(menu.whatsapp).replace(/\D/g, ""),
           insta = menu.instagram || DEFAULTS.instagram;
         ["contact", "floatWa"].forEach(
@@ -356,8 +251,12 @@ const BarrioShared = window.BarrioShared;
           if (id === "instagram") link.closest("article").hidden = !hasInstagram;
           else link.hidden = !hasInstagram;
         });
+        const previous = JSON.stringify(cart.map(({ n, s, p, adulto, secondFlavor }) => [n, s, p, adulto, secondFlavor]));
+        const removed = refreshBasket();
         draw();
-        if (pricesChanged && cart.length) toast("Actualizamos los precios y la promo de tu pedido.");
+        if (removed) toast("Quitamos del pedido los productos que ya no están disponibles.");
+        else if (cart.length && (pricesChanged || previous !== JSON.stringify(cart.map(({ n, s, p, adulto, secondFlavor }) => [n, s, p, adulto, secondFlavor]))))
+          toast("Actualizamos los precios y la promo de tu pedido.");
         document.dispatchEvent(new CustomEvent("barrio:render", { detail: { menu } }));
       }
       function toast(m) {
@@ -369,13 +268,14 @@ const BarrioShared = window.BarrioShared;
         clearTimeout(toast.t);
         toast.t = setTimeout(() => t.classList.remove("show"), 2600);
       }
-      function add(x, source, quiet) {
-        let old = cart.find((y) => y.k === x.k);
-        old ? old.q++ : cart.push(Object.assign(x, { q: 1 }));
+      function add(item, source, quantity = 1) {
+        const previous = cart.find((line) => line.k === item.k);
+        if (previous) previous.q = Math.min(60, previous.q + quantity);
+        else cart.push({ ...item, q: quantity });
         fly(source);
         draw();
         document.dispatchEvent(new CustomEvent("barrio:item-added", { detail: { source } }));
-        if (!quiet) toast("✓ " + x.n + (x.s ? " · " + x.s : "") + " agregado");
+        toast("✓ " + quantity + " × " + item.n + (item.s ? " · " + item.s : "") + " en tu pedido");
       }
       function closePromoPicker() {
         const dialog = $("promoDialog");
@@ -383,82 +283,61 @@ const BarrioShared = window.BarrioShared;
         else dialog?.removeAttribute("open");
         pendingPromo = null;
       }
-      function openPromoPicker(n, i, source) {
-        const base = flavor(n), dialog = $("promoDialog"), select = $("promoGiftFlavor");
-        if (!base || !dialog || !select) return addFlavor(n, i, source, n);
-        const options = availableHalfFlavors();
-        pendingPromo = { n, i, source };
-        $("promoBaseFlavor").textContent = n;
-        select.innerHTML = options.map((item) => '<option value="' + esc(item.n) + '">' + (item.n === n ? 'Mismo sabor · ' : 'Otro sabor · ') + esc(item.n) + (item.l || item.adulto ? ' (+18)' : '') + '</option>').join("");
-        select.value = n;
+      function openPromoPicker(entry, variant, source, quantity) {
+        const dialog = $("promoDialog"), select = $("promoGiftFlavor");
+        pendingPromo = { name: entry.item.n, variantId: variant.id, source, quantity };
+        $("promoBaseFlavor").textContent = entry.item.n;
+        select.innerHTML = compatibleFlavors(variant).map(({ item, adult }) =>
+          '<option value="' + esc(item.n) + '">' + (item.n === entry.item.n ? 'Mismo sabor · ' : 'Otro sabor · ') +
+          esc(item.n) + (adult ? ' (+18)' : '') + '</option>').join("");
+        select.value = entry.item.n;
         if (dialog.showModal) dialog.showModal();
         else dialog.setAttribute("open", "");
       }
-      function addFlavor(n, i, s, giftName) {
-        let f = flavor(n);
-        if (f && f.active !== false && !sold(n)) {
-          let p = plan();
-          const giftFlavor = giftName || n, gift = flavor(giftFlavor);
-          if (!gift || gift.active === false || sold(giftFlavor) || !(menu.dias[now().getDay()] || []).includes(giftFlavor)) return;
-          const key = "g:" + n + ":" + i + ":" + giftFlavor;
-          const item = {
-            k: key,
-            n: "Granizado de " + n,
-            s: sizes[i],
-            p: +p.p[i],
-            q: 1,
-            g: true,
-            tipo: "granizado",
-            sabores: [n],
-            adulto: !!(f.l || f.adulto || gift.l || gift.adulto),
-            giftFlavor,
-          };
-          if (giftFlavor !== n) item.secondFlavor = giftFlavor;
-          add(
-            item,
-            s,
-          );
+      function selectProduct(button) {
+        const card = button.closest("[data-catalog-card]");
+        if (!card || button.disabled) return;
+        const entry = catalogEntries.find((item) => item.group === card.dataset.group && item.index === +card.dataset.index);
+        const variant = variantsFor(entry).find((item) => item.id === button.dataset.variant);
+        if (!isAvailable(entry) || !variant?.active) return;
+        const quantity = Number(card.querySelector("output")?.value) || 1;
+        if (entry.group === "cat" && plan().active &&
+            window.BarrioIceFeatures?.enabled(menu, "saboresDistintos2x1") !== false) {
+          openPromoPicker(entry, variant, button, quantity);
+        } else add(Catalog.line(entry, variant), button, quantity);
+      }
+      function compatibleGifts(item) {
+        const entry = entryFor(item.sabores?.[0]);
+        const variant = variantsFor(entry).find((row) => item.presentationId ? row.id === item.presentationId : row.label === item.s);
+        return compatibleFlavors(variant);
+      }
+      function changeGift(key, name) {
+        const item = cart.find((line) => line.k === key);
+        if (!item || !compatibleGifts(item).some(({ item: candidate }) => candidate.n === name)) return;
+        item.giftFlavor = name;
+        if (name === item.sabores?.[0]) delete item.secondFlavor;
+        else item.secondFlavor = name;
+        refreshBasket();
+        draw();
+      }
+      function refreshBasket() {
+        let removed = false;
+        const resolved = new Map();
+        for (const line of cart) {
+          if (line.regalo) continue;
+          const current = Catalog.resolve(line, catalogEntries, menu, menuDay());
+          if (current) {
+            const prior = resolved.get(current.k);
+            if (prior) prior.q = Math.min(60, prior.q + current.q);
+            else resolved.set(current.k, current);
+            continue;
+          }
+          // Older saved orders lack stable IDs. Keep unmatched history inspectable.
+          if (!line.productId && !line.presentationId && !menu.catalogRevision) resolved.set(line.k, line);
+          else removed = true;
         }
-      }
-      function addDrink(i, s) {
-        let b = menu.bebidas[i];
-        if (b && b.active !== false)
-          add(
-            {
-              k: "b:" + i,
-              n: b.n,
-              s: "",
-              p: +b.p,
-              q: 1,
-              g: false,
-              tipo: "bebida",
-              sabores: [],
-              adulto: !!b.adulto,
-            },
-            s,
-          );
-      }
-      function addCombo(i, s) {
-        let c = menu.combos[i];
-        if (!c || c.active === false) return;
-        const price = Math.max(
-          0,
-          +c.p || (c.items || []).reduce((sum, line) => sum + (+line.p || 0), 0),
-        );
-        add(
-          {
-            k: "combo:" + i,
-            n: c.n,
-            s: c.d || "Combo",
-            p: price,
-            q: 1,
-            g: false,
-            tipo: "combo",
-            adulto: !!c.adulto,
-            sabores: [],
-          },
-          s,
-        );
+        cart = Array.from(resolved.values());
+        return removed;
       }
       function totals() {
         const result = window.BarrioDailyPricing.calcOrderTotal(cart, undefined, menu);
@@ -545,8 +424,6 @@ const BarrioShared = window.BarrioShared;
       }
       function markPicked() {
         const paid = cart.filter((item) => !item.regalo);
-        const slushes = paid.filter((item) => item.g || item.tipo === "granizado")
-          .map((item) => ({ ...item, flavors: BarrioIcePricing.flavorNames(item) }));
         const quantity = (items) => items.reduce((sum, item) => sum + (+item.q || 0), 0);
         const markButton = (button, count) => {
           if (!button) return;
@@ -554,34 +431,26 @@ const BarrioShared = window.BarrioShared;
           if (count) button.dataset.q = count;
           else delete button.dataset.q;
         };
-        $$(".flavor, .drink, .combo").forEach((card) => {
-          const badge = card.querySelector(".selection-badge b");
-          if (!badge) return;
-          const sizeButtons = card.querySelectorAll(".size[data-flavor]");
-          let count;
-          if (sizeButtons.length) {
-            // El regalo de la promo se distingue en el carrito. Cuenta aquí el producto elegido.
-            const matching = slushes.filter((item) => item.flavors.includes(sizeButtons[0].dataset.flavor));
-            count = quantity(matching);
-            sizeButtons.forEach((button) => markButton(button, quantity(matching.filter(
-              (item) => item.s === sizes[+button.dataset.size],
-            ))));
-            markButton(card.querySelector(".half-trigger"), quantity(matching.filter((item) => item.flavors.length > 1)));
-          } else {
-            const button = card.querySelector("[data-drink], [data-combo]");
-            if (!button) return;
-            const isDrink = "drink" in button.dataset;
-            const entry = isDrink ? menu.bebidas[+button.dataset.drink] : menu.combos[+button.dataset.combo];
-            const type = isDrink ? "bebida" : "combo";
-            const key = isDrink ? "b:" + button.dataset.drink : "combo:" + button.dataset.combo;
-            count = quantity(paid.filter((item) => entry && item.n === entry.n &&
-              (item.k === key || (item.tipo === type && item.k?.startsWith("r:")))));
-            markButton(button, count);
+        $$("[data-catalog-card]").forEach((card) => {
+          const group = card.dataset.group;
+          const entry = catalogEntries.find((row) => row.group === group && row.index === +card.dataset.index);
+          if (!entry) return;
+          const matching = paid.filter((item) => group === "cat"
+            ? (item.g || item.tipo === "granizado") && BarrioIcePricing.flavorNames(item).includes(entry.item.n)
+            : item.tipo === entry.type && (item.productId ? item.productId === entry.item.id : item.n === entry.item.n));
+          const count = quantity(matching);
+          for (const button of card.querySelectorAll("[data-variant]")) {
+            const label = button.dataset.sizeLabel;
+            markButton(button, quantity(matching.filter((item) =>
+              (item.presentationId === button.dataset.variant && (!item.g || item.sabores?.[0] === entry.item.n)) ||
+              (item.g && item.sabores?.length > 1 || !item.presentationId) && (label === undefined || item.s === label))));
           }
+          markButton(card.querySelector(".half-trigger"), quantity(matching.filter((item) => item.sabores?.length > 1)));
           card.classList.toggle("picked", count > 0);
+          const badge = card.querySelector(".selection-badge b");
           if (badge.textContent !== String(count)) badge.textContent = count;
         });
-        markButton($("halfLaunch"), quantity(slushes.filter((item) => item.flavors.length > 1)));
+        markButton($("halfLaunch"), quantity(paid.filter((item) => item.sabores?.length > 1)));
       }
       function fly(source) {
         if (!source || matchMedia("(prefers-reduced-motion:reduce)").matches)
@@ -758,6 +627,7 @@ const BarrioShared = window.BarrioShared;
         $("delivery").value = last.entrega?.tipo || "domicilio";
         $("payment").value = last.pago || "Efectivo";
         $("notes").value = last.notas || "";
+        if (refreshBasket()) toast("Algunos productos del pedido anterior ya no están disponibles.");
         draw();
         openCart();
       }
@@ -831,35 +701,14 @@ const BarrioShared = window.BarrioShared;
         document.addEventListener("change", (event) => {
           const key = event.target.dataset?.giftFlavor;
           if (!key) return;
-          const item = cart.find((line) => line.k === key);
-          const candidate = flavor(event.target.value);
-          if (item && candidate && candidate.active !== false && !sold(candidate.n) &&
-              (menu.dias[now().getDay()] || []).includes(candidate.n)) {
-            item.giftFlavor = candidate.n;
-            if (candidate.n !== item.sabores?.[0]) item.secondFlavor = candidate.n;
-            else delete item.secondFlavor;
-            item.adulto = !!(candidate.l || candidate.adulto || (item.sabores || []).some((name) => flavor(name)?.l || flavor(name)?.adulto));
-            if (item.k.startsWith("g:")) {
-              item.k = "g:" + item.sabores[0] + ":" + sizes.indexOf(item.s) + ":" + candidate.n;
-              const duplicate = cart.find((line) => line !== item && line.k === item.k);
-              if (duplicate) { duplicate.q += item.q; cart.splice(cart.indexOf(item), 1); }
-            }
-            draw();
-          }
+          changeGift(key, event.target.value);
         });
         document.addEventListener("click", (event) => {
-          const flavorButton = event.target.closest("[data-flavor]"),
-            drinkButton = event.target.closest("[data-drink]"),
-            comboButton = event.target.closest("[data-combo]"),
-            quantityButton = event.target.closest("[data-change]");
-          if (flavorButton) {
-            const name = flavorButton.dataset.flavor, size = +flavorButton.dataset.size;
-            if (plan().g === 2 && window.BarrioIceFeatures?.enabled(menu, "saboresDistintos2x1") !== false)
-              openPromoPicker(name, size, flavorButton);
-            else addFlavor(name, size, flavorButton);
-          }
-          if (drinkButton) addDrink(+drinkButton.dataset.drink, drinkButton);
-          if (comboButton) addCombo(+comboButton.dataset.combo, comboButton);
+          const product = event.target.closest("[data-variant][data-flavor], [data-variant][data-drink], [data-variant][data-combo]");
+          const quantityButton = event.target.closest("[data-change]");
+          const sameGift = event.target.closest("[data-gift-same]");
+          if (product) selectProduct(product);
+          if (sameGift) changeGift(sameGift.dataset.giftSame, cart.find((item) => item.k === sameGift.dataset.giftSame)?.sabores?.[0]);
           if (quantityButton && !$("send").disabled)
             change(quantityButton.dataset.change, quantityButton.dataset.d);
           if (event.target.closest("#halfLaunch")) showHalfPicker();
@@ -867,7 +716,12 @@ const BarrioShared = window.BarrioShared;
           if (event.target.closest("#halfClose")) closeHalfPicker();
           if (event.target.closest("#promoClose")) closePromoPicker();
           if (event.target.closest("#promoConfirm") && pendingPromo) {
-            addFlavor(pendingPromo.n, pendingPromo.i, pendingPromo.source, $("promoGiftFlavor")?.value || pendingPromo.n);
+            const { name, variantId, source, quantity } = pendingPromo;
+            const entry = entryFor(name);
+            const variant = variantsFor(entry).find((item) => item.id === variantId);
+            const gift = compatibleFlavors(variant).find(({ item }) => item.n === $("promoGiftFlavor").value);
+            if (isAvailable(entry) && variant?.active)
+              add(Catalog.line(entry, variant, { gift: plan().active ? gift : null }), source, quantity);
             closePromoPicker();
           }
         });

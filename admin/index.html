@@ -141,7 +141,45 @@
       </form>
     </dialog>
 
+    <dialog id="catalogEditor" class="site-editor catalog-editor" aria-labelledby="catalogEditorTitle">
+      <header class="site-editor-bar">
+        <h2 id="catalogEditorTitle">Carta y presentaciones</h2>
+        <button class="secondary" data-catalog-action="close" type="button" aria-label="Cerrar editor">×</button>
+      </header>
+      <div class="site-editor-body catalog-editor-body">
+        <div class="catalog-editor-tabs" aria-label="Editar la carta">
+          <button class="secondary" data-catalog-view="products" type="button" aria-pressed="true">Productos</button>
+          <button class="secondary" data-catalog-view="categories" type="button" aria-pressed="false">Categorías</button>
+        </div>
+        <div id="catalogEditorList"></div>
+        <details class="catalog-editor-warning">
+          <summary>Advertencia de bebidas alcohólicas</summary>
+          <label class="field"><span>Texto visible en la tienda</span><textarea id="editAlcoholWarning" maxlength="220" rows="3"></textarea></label>
+        </details>
+      </div>
+      <footer class="site-editor-bar site-editor-save">
+        <span id="catalogEditorStatus" class="saved" role="status"></span>
+        <button class="secondary" data-catalog-action="backup" type="button">Descargar respaldo</button>
+        <button class="primary" data-catalog-action="save" type="button">Guardar carta</button>
+      </footer>
+    </dialog>
+    <dialog id="catalogEntryEditor" class="site-editor" aria-labelledby="catalogEntryTitle">
+      <form id="catalogEntryForm">
+        <header class="site-editor-bar">
+          <h2 id="catalogEntryTitle"></h2>
+          <button class="secondary" data-entry-action="close" type="button" aria-label="Cerrar ficha">×</button>
+        </header>
+        <div id="catalogEntryFields" class="site-editor-body"></div>
+        <footer class="site-editor-bar site-editor-save">
+          <span id="catalogEntryStatus" class="saved" role="status"></span>
+          <button id="discardCatalogEntry" class="secondary" data-entry-action="delete" type="button">Eliminar</button>
+          <button class="primary" type="submit">Aplicar a la carta</button>
+        </footer>
+      </form>
+    </dialog>
+
     <script src="/shared/daily-pricing.js"></script>
+    <script src="/shared/catalog.js"></script>
     <script src="/pricing.js"></script>
     <script src="/shared/menu-schema.js"></script>
     <script src="/shared/site-pages.js"></script>
@@ -154,6 +192,7 @@
     <script src="/admin/pos.js"></script>
     <script src="/admin/daily-pricing-editor.js"></script>
     <script src="/admin/site-settings.js"></script>
+    <script src="/admin/catalog-editor.js"></script>
     <script type="module" src="/admin/admin.js"></script>
   </body>
 </html>

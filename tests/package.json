@@ -2,7 +2,7 @@
   "name": "barrio-ice-tests",
   "private": true,
   "scripts": {
-    "test": "npm run test:build && npm run test:delivery && npm run test:campaigns && npm run test:emoji && npm run test:pricing && npm run test:daily-pricing && npm run test:stats && npm run test:promotions && npm run test:visual && npm run test:upgrade",
+    "test": "npm run test:build && npm run test:delivery && npm run test:campaigns && npm run test:emoji && npm run test:pricing && npm run test:daily-pricing && npm run test:catalog && npm run test:stats && npm run test:promotions && npm run test:visual && npm run test:upgrade",
     "test:build": "node build-check.cjs",
     "test:delivery": "node delivery-location.test.cjs",
     "test:campaigns": "node campaigns.test.cjs",
@@ -10,6 +10,7 @@
     "test:upgrade": "node storefront-upgrade.browser.cjs",
     "test:pricing": "node pricing.test.cjs",
     "test:daily-pricing": "node ../scripts/test-pricing.mjs",
+    "test:catalog": "node --test catalog.test.cjs",
     "test:stats": "node stats.test.cjs",
     "test:promotions": "node promotions.browser.cjs",
     "test:visual": "node visual-check.cjs",
