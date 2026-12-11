@@ -6,12 +6,26 @@ const database = `projects/${FIREBASE_CONFIG.projectId}/databases/(default)`;
 const documents = "https://firestore.googleapis.com/v1/" + database + "/documents";
 let access;
 
+function failure(stage, upstreamStatus, upstreamCode) {
+  return Object.assign(new Error(stage), { firestoreStage: stage, upstreamStatus, upstreamCode });
+}
+
 function serviceAccount() {
-  const raw = process.env.BARRIO_FIREBASE_SERVICE_ACCOUNT;
-  if (!raw) return null;
-  const data = JSON.parse(raw.startsWith("{") ? raw : Buffer.from(raw, "base64").toString("utf8"));
-  if (data.project_id !== FIREBASE_CONFIG.projectId || !data.client_email || !data.private_key) throw new Error("service-account");
-  return data;
+  const raw = process.env.BARRIO_FIREBASE_SERVICE_ACCOUNT?.trim();
+  if (!raw) throw failure("credential-missing");
+  let data;
+  try {
+    const json = /^[{"]/.test(raw) ? raw : Buffer.from(raw, "base64").toString("utf8").trim();
+    data = JSON.parse(json);
+    if (typeof data === "string") data = JSON.parse(data.trim());
+  } catch {
+    throw failure("credential-format");
+  }
+  if (typeof data?.client_email !== "string" || !data.client_email || typeof data.private_key !== "string" || !data.private_key) {
+    throw failure("credential-format");
+  }
+  if (data.project_id !== FIREBASE_CONFIG.projectId) throw failure("credential-project");
+  return { ...data, private_key: data.private_key.replace(/\\n/g, "\n") };
 }
 
 async function credential(account) {
@@ -19,18 +33,27 @@ async function credential(account) {
   const now = Math.floor(Date.now() / 1000);
   const endpoint = "https://oauth2.googleapis.com/token";
   const encode = (data) => Buffer.from(JSON.stringify(data)).toString("base64url");
-  const claim = encode({ alg: "RS256", typ: "JWT" }) + "." + encode({
+  const claim = encode({ alg: "RS256", typ: "JWT", kid: account.private_key_id }) + "." + encode({
     iss: account.client_email, scope: "https://www.googleapis.com/auth/datastore",
     aud: endpoint, iat: now, exp: now + 3600,
   });
-  const token = claim + "." + createSign("RSA-SHA256").update(claim).sign(account.private_key, "base64url");
+  let signature;
+  try {
+    signature = createSign("RSA-SHA256").update(claim).sign(account.private_key, "base64url");
+  } catch {
+    throw failure("credential-key");
+  }
   const response = await fetch(endpoint, {
     method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion: token }),
+    body: new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion: claim + "." + signature }),
     signal: AbortSignal.timeout(6000),
-  });
-  const data = await response.json();
-  if (!response.ok || typeof data.access_token !== "string") throw new Error("firestore-auth");
+  }).catch(() => { throw failure("google-oauth-network"); });
+  const data = await response.json().catch(() => null);
+  if (!response.ok || typeof data?.access_token !== "string") {
+    const code = ["invalid_grant", "invalid_client", "invalid_scope", "unauthorized_client"].find((value) => value === data?.error);
+    const invalidSignature = code === "invalid_grant" && /invalid jwt signature/i.test(data?.error_description || "");
+    throw failure("google-oauth", response.status, invalidSignature ? "jwt-signature" : code);
+  }
   access = { email: account.client_email, token: data.access_token, expires: Date.now() + Number(data.expires_in || 3600) * 1000 };
   return access.token;
 }
@@ -57,6 +80,16 @@ function encodeFields(value) {
   return Object.fromEntries(Object.entries(value).map(([field, content]) => [field, encode(content)]));
 }
 
+async function checkRead(response) {
+  if (response.ok) return;
+  const data = await response.json().catch(() => null);
+  const details = data?.error?.details;
+  const serviceDisabled = Array.isArray(details) && details.some((detail) => detail?.reason === "SERVICE_DISABLED");
+  const code = ["PERMISSION_DENIED", "UNAUTHENTICATED", "RESOURCE_EXHAUSTED", "UNAVAILABLE", "DEADLINE_EXCEEDED"]
+    .find((value) => value === data?.error?.status);
+  throw failure("firestore-read", response.status, serviceDisabled ? "SERVICE_DISABLED" : code);
+}
+
 async function connect({ account, appCheck } = {}) {
   const headers = { "Content-Type": "application/json" };
   if (account) headers.Authorization = "Bearer " + await credential(account);
@@ -64,17 +97,17 @@ async function connect({ account, appCheck } = {}) {
   const request = (path, body) => fetch(documents + path, {
     method: body ? "POST" : "GET", headers, ...(body ? { body: JSON.stringify(body) } : {}),
     signal: AbortSignal.timeout(8000),
-  });
+  }).catch(() => { throw failure("firestore-network"); });
   const read = async (path, transaction) => {
     if (transaction) {
       const response = await request(":batchGet", { documents: [database + "/documents/" + path], transaction });
-      if (!response.ok) throw new Error("firestore-read");
+      await checkRead(response);
       const [entry] = await response.json();
       return entry?.found ? decodeFields(entry.found.fields) : null;
     }
     const response = await request("/" + path);
     if (response.status === 404) return null;
-    if (!response.ok) throw new Error("firestore-read");
+    await checkRead(response);
     return decodeFields((await response.json()).fields);
   };
   return { read, request };

@@ -30,15 +30,21 @@ const adminState = {
   status: "",
   channel: "",
   statsChannel: "",
+  statsPayment: "",
   search: "",
   period: "today",
   todayChannel: "",
   statsPeriod: "today",
+  statsFrom: dateKey(),
+  statsTo: dateKey(),
 };
+let statsHistory = null;
+let statsRefresh;
 let menu = BarrioShared.mergeMenu();
 let orders = [];
 let kitchenOrders = [];
 let unsubscribeKitchen = null;
+let unsubscribeStaff = null;
 let kitchenLoaded = false;
 let seen = new Set();
 let admin = false;
@@ -189,12 +195,7 @@ function beep() {
   }
   function orderCreatedAt(order) {
     const value = order.creadoEn;
-    const date =
-      typeof value?.toDate === "function"
-        ? value.toDate()
-        : value instanceof Date
-          ? value
-          : new Date(order.fecha || "");
+    const date = typeof value?.toDate === "function" ? value.toDate() : new Date(value || order.fecha || "");
     return date.getTime();
   }
   function publicTracking(order, estado = order.estado || "Nuevo") {
@@ -253,7 +254,11 @@ function beep() {
   async function setOrderStatus(id, status) {
     if (!store?.ready) return;
     const order = orders.find((item) => item.id === id);
-    if (!order || !Channels.statusOptions(order).includes(status) || order.estado === status) return;
+    if (!order || session.role !== "owner" || !Channels.statusOptions(order, true).includes(status) || order.estado === status) return;
+    if (status === "Cancelado" && BarrioStats.isPaid(order) && !confirm("¿Anular el pedido cobrado? Registra la devolución si corresponde.")) {
+      ordersView();
+      return;
+    }
     const feedback = $("orderStatusFeedback");
     if (feedback) feedback.textContent = "Guardando estado…";
     try {
@@ -261,8 +266,7 @@ function beep() {
       if (fromTable) await store.updateKitchen(id, status);
       const result = fromTable ? { tracking: true } : await store.update(
         id,
-        { estado: status, status: status === "Nuevo" ? "Recibido" : status, actualizadoEn: store.time(), statusUpdatedAt: store.time() },
-        order,
+        { estado: status, status: status === "Nuevo" ? "Recibido" : status },
       );
       if (feedback)
         feedback.textContent = result?.tracking === false
@@ -323,6 +327,10 @@ function beep() {
   }
   async function deleteOrders(ids) {
     if (!ids.length) return;
+    if (orders.some((order) => ids.includes(order.id) && (BarrioStats.isPaid(order) || order.fechaPago))) {
+      window.alert("Conserva los pedidos cobrados en el historial. Para corregir una venta, anula el pedido.");
+      return;
+    }
     const message =
       ids.length === 1
         ? "¿Eliminar este pedido y su seguimiento?"
@@ -503,7 +511,7 @@ function beep() {
         ? list
             .map((order) => {
               const warnings = orderAudit(order);
-              const options = Channels.statusOptions(order)
+              const options = Channels.statusOptions(order, true)
                 .map(
                   (state) =>
                     "<option " +
@@ -697,8 +705,8 @@ function beep() {
     } else if (period === "week") start.setDate(start.getDate() - 6);
     else if (period === "month") start.setDate(1);
     else if (period === "custom") {
-      const from = adminState.from || dateKey(),
-        to = adminState.to || dateKey();
+      const from = adminState.statsFrom || dateKey(),
+        to = adminState.statsTo || dateKey();
       const length = Math.max(
         1,
         Math.round(
@@ -764,25 +772,38 @@ function beep() {
   }
   function statsView() {
     const dates = periodDates(adminState.statsPeriod);
-    const combined = orders.concat(localSales).filter((order) =>
-      !adminState.statsChannel || Channels.channel(order) === adminState.statsChannel);
+    const to = dates.to, key = dates.previousFrom + ":" + to;
+    if (dates.from <= to && statsHistory?.key !== key) {
+      const request = { key, rows: null, paid: null };
+      statsHistory = request;
+      Promise.all([store.getSalesPeriod(dates.previousFrom, to), store.getPaymentPeriod(dates.previousFrom, to)]).then(([rows, paid]) => {
+        request.rows = rows;
+        request.paid = paid;
+      }).catch(() => { request.failed = true; }).finally(() => {
+        if (statsHistory === request && adminState.tab === "stats" && session.role === "owner") statsView();
+      });
+    }
+    const history = statsHistory?.key === key ? statsHistory : null;
+    const combined = orders.map((row) => ({ ...row, collection: "pedidos" })).concat(localSales.map((row) => ({ ...row, collection: "ventas_local" })));
+    function merged(historyRows) {
+      return [...new Map((historyRows || []).concat(combined).map((row) => [row.collection + ":" + row.id, row])).values()];
+    }
+    const matches = (order) =>
+      (!adminState.statsChannel || Channels.channel(order) === adminState.statsChannel) &&
+      (!adminState.statsPayment || BarrioStats.method(order) === adminState.statsPayment);
+    const filtered = merged(history?.rows).filter(matches);
+    const paid = (from, to) => BarrioStats.aggregate(BarrioAccountingCore.soldInPeriod(merged(history?.paid).filter(matches), from, to), { dateKey: dateKey() });
     const current = BarrioStats.aggregate(
-      combined.filter((order) => between(order, dates.from, dates.to)), { dateKey: dateKey() },
+      filtered.filter((order) => between(order, dates.from, dates.to)), { dateKey: dateKey() },
     );
-    const previous = BarrioStats.aggregate(
-      combined.filter(
-        (order) =>
-          dates.previousFrom &&
-          between(order, dates.previousFrom, dates.previousTo),
-      ), { dateKey: dateKey() },
-    );
+    const collected = paid(dates.from, dates.to), previous = paid(dates.previousFrom, dates.previousTo);
     const periodButtons = [
       ["today", "Hoy"],
       ["week", "Últimos 7 días"],
       ["month", "Mes"],
       ["custom", "Rango"],
     ];
-    const comparison = current.total - previous.total;
+    const comparison = collected.paidTotal - previous.paidTotal;
     $("adminView").innerHTML =
       '<article class="card"><h2>Ventas y cierre</h2><div class="quick-periods">' +
       periodButtons
@@ -797,20 +818,24 @@ function beep() {
             "</button>",
         )
         .join("") +
-      '</div><div class="filter-grid"><input id="statsFrom" type="date" value="' +
+      '</div><div class="filter-grid"><input id="statsFrom" aria-label="Desde" type="date" value="' +
       esc(dates.from) +
-      '"><input id="statsTo" type="date" value="' +
+      '"><input id="statsTo" aria-label="Hasta" type="date" value="' +
       esc(dates.to) +
-      '">' + channelSelect("statsChannel", adminState.statsChannel) + '</div><div class="metrics"><div class="metric"><b>' +
+      '">' + channelSelect("statsChannel", adminState.statsChannel) + '<select id="statsPayment" aria-label="Método de pago"><option value="">Todos los pagos</option>' +
+      BarrioStats.METHODS.map((method) => '<option' + (adminState.statsPayment === method ? ' selected' : '') + '>' + esc(method) + '</option>').join('') + '</select></div>' +
+      (dates.from > to ? '<p class="notice" role="status">Elige una fecha final igual o posterior al inicio.</p>' : history?.failed ? '<p class="notice" role="status">Se muestran datos recientes. <button type="button" class="secondary" id="retryStats">Reintentar historial</button></p>' : !history?.rows ? '<p class="notice" role="status">Cargando historial del periodo…</p>' : '') +
+      '<div class="metrics"><div class="metric"><b>' +
+      fmt(collected.paidTotal) + '</b><span>VENTAS COBRADAS · ' + collected.paidN + ' PAGADAS</span></div><div class="metric"><b>' +
       fmt(current.total) +
-      "</b><span>VENTAS · " +
+      "</b><span>REGISTRADO · " +
       current.n +
       ' PEDIDOS</span></div><div class="metric"><b>' +
-      fmt(current.avg) +
+      fmt(collected.paidAvg) +
       '</b><span>TICKET PROMEDIO</span></div><div class="metric"><b>' +
       fmt(current.discount) +
       '</b><span>AHORRO POR PROMOS</span></div><div class="metric"><b>' +
-      fmt(current.cash) +
+      fmt(collected.paidPay.Efectivo) +
       '</b><span>EFECTIVO ESPERADO EN CAJA</span></div><div class="metric"><b>' +
       current.paidGranizados +
       '</b><span>GRANIZADOS PAGADOS</span></div><div class="metric"><b>' +
@@ -824,14 +849,15 @@ function beep() {
       '</b><span>PEDIDOS DE MESA</span></div></div><p class="notice">Comparado con el periodo anterior: ' +
       (comparison >= 0 ? "+" : "−") +
       fmt(Math.abs(comparison)) +
-      ' en ventas. El cálculo usa pedidos únicos, excluye cancelados y toma las fechas de Colombia.</p></article><div class="chart-grid"><article class="card"><h3>Granizados pagados por sabor</h3>' +
+      ' en ventas cobradas. Se usa la fecha de cobro de Mostrador y de los pedidos marcados como Pagado.</p></article><div class="chart-grid"><article class="card"><h3>Productos más vendidos</h3>' + barRows(collected.products) +
+      '<h3 style="margin-top:16px">Granizados pagados por sabor</h3>' +
       barRows(current.flavors) +
       '<h3 style="margin-top:16px">Granizados de regalo por sabor</h3>' +
       barRows(current.gifts) +
       '</article><article class="card"><h3>Granizados por tamaño</h3>' +
       barRows(current.sizes) +
       '<h3 style="margin-top:16px">Ventas por método de pago</h3>' +
-      barRows(current.pay, true) +
+      barRows(Object.fromEntries(Object.entries(collected.paidPay).filter(([, amount]) => amount)), true) +
       '<h3 style="margin-top:16px">Ventas por canal</h3>' +
       barRows(Object.fromEntries(Object.entries(current.channels).map(([key, value]) => [Channels.LABELS[key], value])), true) +
       '</article><article class="card"><h3>Ventas por día de semana</h3>' +
@@ -840,16 +866,25 @@ function beep() {
       barRows(current.hours) +
       "</article></div>";
     $("statsFrom").onchange = (event) => {
-      adminState.from = event.target.value;
+      adminState.statsFrom = event.target.value;
       adminState.statsPeriod = "custom";
       statsView();
     };
     $("statsChannel").onchange = (event) => { adminState.statsChannel = event.target.value; statsView(); };
     $("statsTo").onchange = (event) => {
-      adminState.to = event.target.value;
+      adminState.statsTo = event.target.value;
       adminState.statsPeriod = "custom";
       statsView();
     };
+    $("statsPayment").onchange = (event) => { adminState.statsPayment = event.target.value; statsView(); };
+    if ($("retryStats")) $("retryStats").onclick = () => { statsHistory = null; statsView(); };
+  }
+  function refreshSalesHistory() {
+    if (adminState.tab !== "stats" || session.role !== "owner") return;
+    clearTimeout(statsRefresh);
+    statsRefresh = setTimeout(() => {
+      if (adminState.tab === "stats" && session.role === "owner") { statsHistory = null; statsView(); }
+    }, 300);
   }
 
   function timedFeedback(node, text, className, duration, restoreClass = "") {
@@ -1486,6 +1521,7 @@ function beep() {
     view.dataset.tab = adminState.tab;
     if (adminState.tab !== "menu") view.oninput = null;
     if (adminState.tab !== "pos") window.BarrioPos?.stop?.();
+    if (adminState.tab !== "accounting") window.BarrioAccounting.stop();
     document
       .querySelectorAll("[data-admin-tab]")
       .forEach((button) =>
@@ -1515,8 +1551,10 @@ function beep() {
       now,
       pricing: BarrioIcePricing,
       onChange: adminRender,
+      onAccounting: () => { adminState.tab = "accounting"; adminRender(); },
     });
     if (adminState.tab === "stats") statsView();
+    if (adminState.tab === "accounting") window.BarrioAccounting.render(view, { store, user: session.user, id: firestoreId, getMenu: () => menu });
     if (adminState.tab === "settings") settingsView();
     if (changedTab && matchMedia("(prefers-reduced-motion: no-preference)").matches) {
       view.dataset.tabChanging = "";
@@ -1852,7 +1890,10 @@ function beep() {
     const target = event.target.closest("button, select, input");
     if (!target) return;
     if (target.matches("[data-admin-tab]")) {
-      adminState.tab = target.dataset.adminTab;
+      const tab = target.dataset.adminTab;
+      if (!admin || (session.role !== "owner" && !["pos", "kitchen"].includes(tab))) return;
+      if (tab === "stats" && adminState.tab !== tab) statsHistory = null;
+      adminState.tab = tab;
       adminRender();
       return;
     }
@@ -2089,6 +2130,7 @@ function startPanel(user, role = "owner", staff = null) {
       );
     ordersLoaded = true;
     adminRender();
+    refreshSalesHistory();
     shouldNotify.filter((order) => Channels.channel(order) !== "local_qr")
       .forEach((order) => window.BarrioIceAdminNotice?.notify(order, { enabled: true }));
   }, showConnectionError);
@@ -2115,6 +2157,7 @@ function startPanel(user, role = "owner", staff = null) {
     (nextSales) => {
       localSales = nextSales || [];
       if (adminState.tab === "today" || adminState.tab === "stats") adminRender();
+      refreshSalesHistory();
     },
     showConnectionError,
   );
@@ -2270,19 +2313,25 @@ async function showPanelVersion() {
 }
 function stopPanel() {
   window.BarrioPos?.stop?.();
+  window.BarrioAccounting.stop();
   unsubscribeOrders?.();
   unsubscribeMenu?.();
   unsubscribeLocalSales?.();
   unsubscribeKitchen?.();
+  unsubscribeStaff?.();
+  unsubscribeStaff = null;
   unsubscribeKitchen = null;
   unsubscribeOrders = unsubscribeMenu = unsubscribeLocalSales = null;
   orders = [];
   kitchenOrders = [];
   localSales = [];
+  statsHistory = null;
+  clearTimeout(statsRefresh);
   seen.clear();
   clearTimeout(employeeIdleTimer);
   session = { user: null, role: null, staff: null };
   admin = false;
+  $("adminView").replaceChildren();
   showLogin();
 }
 
@@ -2331,6 +2380,11 @@ function makeLocalTestStore() {
       return [];
     }
   };
+  function testAudit(kind, fields) {
+    const key = "barrio-ice-visual-audit", entries = JSON.parse(localStorage.getItem(key) || "[]");
+    entries.unshift({ tipo: kind, campos: fields, creadoEn: new Date(), actorUid: session.user?.uid || ADMIN_UID });
+    localStorage.setItem(key, JSON.stringify(entries));
+  }
   const readSales = () => {
     try {
       return JSON.parse(localStorage.getItem("barrio-ice-visual-local-sales") || "[]");
@@ -2349,6 +2403,46 @@ function makeLocalTestStore() {
     ready: true,
     time: () => new Date(),
     getAllOrders: async () => [...orders],
+    getSalesPeriod: async (from, to) => [
+      ...readOrders().map((row) => ({ ...row, collection: "pedidos" })),
+      ...readSales().map((row) => ({ ...row, collection: "ventas_local" })),
+    ].filter((row) => row.fecha && row.fecha >= from && row.fecha <= to),
+    getPaymentPeriod: async (from, to) => [
+      ...readOrders().map((row) => ({ ...row, collection: "pedidos" })),
+      ...readSales().map((row) => ({ ...row, collection: "ventas_local" })),
+    ].filter((row) => BarrioStats.paidDate(row) >= from && BarrioStats.paidDate(row) <= to),
+    getAccountPeriod: async (collection, from, to) => JSON.parse(localStorage.getItem("barrio-ice-visual-" + (collection === "cierres" ? "closings" : collection)) || "[]")
+      .filter((row) => row.fecha >= from && row.fecha <= to).sort((a, b) => a.fecha.localeCompare(b.fecha)),
+    getAccountAudit: async (from, to) => JSON.parse(localStorage.getItem("barrio-ice-visual-audit") || "[]")
+      .filter((row) => { const date = BarrioDailyPricing.dateKey(row.creadoEn); return date >= from && date <= to; }),
+    async saveDailyClosing(date, value) {
+      const id = BarrioAccountingCore.closingId(date);
+      if ((await this.getAccountPeriod("cierres", date, date)).some((row) => row.id === id)) throw Object.assign(new Error(), { code: "closing-exists" });
+      await this.createClosing(id, value);
+    },
+    async saveExpense(id, value, photo) {
+      const records = JSON.parse(localStorage.getItem("barrio-ice-visual-gastos") || "[]");
+      if (records.some((row) => row.id === id)) return;
+      records.push({ id, ...value });
+      if (photo) localStorage.setItem("barrio-ice-visual-receipt-" + id, photo);
+      localStorage.setItem("barrio-ice-visual-gastos", JSON.stringify(records));
+    },
+    getReceipt: async (id) => localStorage.getItem("barrio-ice-visual-receipt-" + id),
+    watchStockChanges(callback) {
+      const watch = (event) => { if (["barrio-ice-visual-orders", "barrio-ice-visual-local-sales", "barrio-ice-visual-inventario"].includes(event.key)) callback(); };
+      window.addEventListener("storage", watch);
+      return () => window.removeEventListener("storage", watch);
+    },
+    getAccountRows: async (collection) => JSON.parse(localStorage.getItem("barrio-ice-visual-" + collection) || "[]"),
+    async saveAccountRecord(collection, id, value, expected) {
+      const records = await this.getAccountRows(collection);
+      if ((records.find((row) => row.id === id)?.revision || "") !== expected) throw Object.assign(new Error(), { code: "account-conflict" });
+      const revision = firestoreId();
+      const record = { ...value, id, revision, actualizadoEn: value.actualizadoEn.toISOString() };
+      localStorage.setItem("barrio-ice-visual-" + collection, JSON.stringify([...records.filter((row) => row.id !== id), record]));
+      testAudit(collection === "costos" ? "costo" : "inventario", collection === "costos" ? ["valor", "receta"] : ["base", "minimo"]);
+      return revision;
+    },
     readTables: async () => JSON.parse(localStorage.getItem("barrio-ice-visual-tables") || "{}"),
     saveTables: async (tables, expected) => {
       const config = JSON.parse(localStorage.getItem("barrio-ice-visual-tables") || "{}");
@@ -2386,6 +2480,7 @@ function makeLocalTestStore() {
       if (!value.catalogRevision && current.catalogRevision) throw catalogConflict();
       if (availability && (value.catalogRevision || "") !== (current.catalogRevision || "")) throw catalogConflict();
       const fields = generalMenuFields(value, !!value.catalogRevision, availability);
+      testAudit("configuracion", Object.keys(fields).filter((field) => JSON.stringify(current[field]) !== JSON.stringify(fields[field])));
       menu = BarrioShared.mergeMenu({ ...current, ...fields });
       localStorage.setItem("barrio-ice-visual-menu", JSON.stringify(menu));
     },
@@ -2393,6 +2488,7 @@ function makeLocalTestStore() {
       const current = readMenu();
       if (window.BarrioCatalog.revisionKey(BarrioShared.mergeMenu(current)) !== expected) throw catalogConflict();
       const revision = firestoreId();
+      testAudit("configuracion", Object.keys(data));
       menu = BarrioShared.mergeMenu({ ...current, ...data, catalogRevision: revision });
       localStorage.setItem("barrio-ice-visual-menu", JSON.stringify(menu));
       return revision;
@@ -2415,8 +2511,10 @@ function makeLocalTestStore() {
       return brandPhrasesRevision;
     },
     update: async (id, value) => {
+      const timestamp = value.actualizadoEn || new Date();
       orders = orders.map((order) =>
-        order.id === id ? Object.assign({}, order, value) : order,
+        order.id === id ? { ...order, ...value, actualizadoEn: timestamp, statusUpdatedAt: timestamp,
+          ...(value.estado === "Pagado" && order.estado !== "Pagado" ? { fechaPago: dateKey(), pagadoEn: timestamp, stockUnits: BarrioAccountingCore.stockMovement(order, menu) } : {}) } : order,
       );
       localStorage.setItem("barrio-ice-visual-orders", JSON.stringify(orders));
       const tracking = JSON.parse(
@@ -2425,7 +2523,7 @@ function makeLocalTestStore() {
       const order = orders.find((item) => item.id === id) || {};
       tracking[id] = Object.assign(
         tracking[id] || publicTracking(order),
-        { estado: value.estado, actualizadoEn: value.actualizadoEn },
+        { estado: value.estado, actualizadoEn: timestamp },
       );
       localStorage.setItem("barrio-ice-visual-tracking", JSON.stringify(tracking));
     },
@@ -2543,18 +2641,101 @@ async function initializeFirebase() {
       isTokenAutoRefreshEnabled: true,
     });
   }
-  const db = dbSdk.initializeFirestore(app, {
-    localCache: dbSdk.persistentLocalCache({
-      tabManager: dbSdk.persistentMultipleTabManager(),
-    }),
-  });
+  const db = dbSdk.initializeFirestore(app, { localCache: dbSdk.memoryLocalCache() });
   const auth = authSdk.getAuth(app);
+  function recordAudit(tx, target, kind, fields) {
+    tx.set(dbSdk.doc(db, "auditoria", firestoreId()), {
+      tipo: kind, recurso: target.path, campos: fields, creadoEn: dbSdk.serverTimestamp(), actorUid: auth.currentUser.uid,
+      actorNombre: auth.currentUser.email || "",
+    });
+  }
+  function writeMenu(tx, reference, snapshot, fields) {
+    const previous = snapshot.data() || {};
+    const keys = Object.keys(fields);
+    const changed = keys.filter((key) => !Object.hasOwn(previous, key) || JSON.stringify(previous[key]) !== JSON.stringify(fields[key]));
+    if (!changed.length) return;
+    tx.set(reference, fields, { mergeFields: keys });
+    recordAudit(tx, reference, "configuracion", changed);
+  }
+  async function readAudit(from, to) {
+    const edges = [new Date(from + "T00:00:00-05:00"), new Date(to + "T00:00:00-05:00")];
+    edges[1].setUTCDate(edges[1].getUTCDate() + 1);
+    const snapshot = await dbSdk.getDocsFromServer(dbSdk.query(dbSdk.collection(db, "auditoria"),
+      dbSdk.where("creadoEn", ">=", edges[0]), dbSdk.where("creadoEn", "<", edges[1]), dbSdk.orderBy("creadoEn", "desc"), dbSdk.limit(200)));
+    return snapshot.docs.map((row) => ({ ...row.data(), id: row.id }));
+  }
+  async function readPeriod(collection, from, to, field = "fecha", inclusiveEnd = true) {
+    const ref = dbSdk.collection(db, collection), result = [];
+    const query = [dbSdk.where(field, ">=", from), dbSdk.where(field, inclusiveEnd ? "<=" : "<", to), dbSdk.orderBy(field), dbSdk.limit(300)];
+    let cursor;
+    do {
+      const snapshot = await dbSdk.getDocsFromServer(dbSdk.query(ref, ...query, ...(cursor ? [dbSdk.startAfter(cursor)] : [])));
+      result.push(...snapshot.docs.map((row) => ({ ...row.data(), id: row.id, collection })));
+      cursor = snapshot.size === 300 ? snapshot.docs.at(-1) : null;
+    } while (cursor);
+    return result;
+  }
   store = {
     ready: true,
     time: () => dbSdk.serverTimestamp(),
     login: (email, password) =>
       authSdk.signInWithEmailAndPassword(auth, email, password),
     logout: () => authSdk.signOut(auth),
+    async getSalesPeriod(from, to) {
+      return (await Promise.all(["pedidos", "ventas_local"].map((collection) => readPeriod(collection, from, to)))).flat();
+    },
+    async getPaymentPeriod(from, to) {
+      const bounds = [from, to].map((date) => new Date(date + "T00:00:00-05:00"));
+      bounds[1].setUTCDate(bounds[1].getUTCDate() + 1);
+      return (await Promise.all([
+        this.getSalesPeriod(from, to), readPeriod("pedidos", from, to, "fechaPago"),
+        readPeriod("pedidos", ...bounds, "statusUpdatedAt", false), readPeriod("pedidos", ...bounds, "actualizadoEn", false),
+      ])).flat();
+    },
+    getAccountPeriod: readPeriod,
+    getAccountAudit: readAudit,
+    saveDailyClosing(date, value) {
+      const ref = dbSdk.doc(db, "cierres", BarrioAccountingCore.closingId(date));
+      return dbSdk.runTransaction(db, async (tx) => {
+        if ((await tx.get(ref)).exists()) throw Object.assign(new Error(), { code: "closing-exists" });
+        tx.set(ref, value);
+      });
+    },
+    saveExpense(id, value, photo) {
+      const ref = dbSdk.doc(db, "gastos", id);
+      return dbSdk.runTransaction(db, async (tx) => {
+        if ((await tx.get(ref)).exists()) return;
+        tx.set(ref, value);
+        if (photo) tx.set(dbSdk.doc(db, "soportes_gastos", id), { foto: photo });
+      });
+    },
+    async getReceipt(id) { return (await dbSdk.getDocFromServer(dbSdk.doc(db, "soportes_gastos", id))).data()?.foto; },
+    async getAccountRows(collection) {
+      return (await dbSdk.getDocsFromServer(dbSdk.collection(db, collection))).docs.map((row) => ({ ...row.data(), id: row.id }));
+    },
+    saveAccountRecord(collection, id, value, expected) {
+      const ref = dbSdk.doc(db, collection, id), revision = firestoreId();
+      return dbSdk.runTransaction(db, async (tx) => {
+        const snapshot = await tx.get(ref);
+        if ((snapshot.data()?.revision || "") !== expected) throw Object.assign(new Error(), { code: "account-conflict" });
+        tx.set(ref, { ...value, revision });
+        recordAudit(tx, ref, collection === "costos" ? "costo" : "inventario", collection === "costos" ? ["valor", "receta"] : ["base", "minimo"]);
+        return revision;
+      });
+    },
+    watchStockChanges(callback) {
+      let refresh;
+      const watch = (collection, field) => {
+        return dbSdk.onSnapshot(dbSdk.query(dbSdk.collection(db, collection), dbSdk.orderBy(field, "desc"), dbSdk.limit(1)),
+          { includeMetadataChanges: true }, (snapshot) => {
+          if (snapshot.metadata.fromCache) return;
+          clearTimeout(refresh);
+          refresh = setTimeout(callback, 250);
+        });
+      };
+      const stop = [watch("pedidos", "statusUpdatedAt"), watch("ventas_local", "creadoEn"), watch("ventas_local", "anuladaEn"), watch("inventario", "actualizadoEn")];
+      return () => { clearTimeout(refresh); stop.forEach((unsubscribe) => unsubscribe()); };
+    },
     async getAllOrders() {
       const result = [];
       let cursor = null;
@@ -2581,7 +2762,7 @@ async function initializeFirebase() {
         const snapshot = await tx.get(reference);
         const current = snapshot.data()?.catalogRevision || "";
         if ((!value.catalogRevision && current) || (availability && (value.catalogRevision || "") !== current)) throw catalogConflict();
-        tx.set(reference, fields, { mergeFields: Object.keys(fields) });
+        writeMenu(tx, reference, snapshot, fields);
       });
     },
     saveCatalog: (data, expected) => {
@@ -2591,18 +2772,20 @@ async function initializeFirebase() {
         const snapshot = await tx.get(reference);
         if (window.BarrioCatalog.revisionKey(BarrioShared.mergeMenu(snapshot.data())) !== expected) throw catalogConflict();
         const fields = { ...data, catalogRevision: revision };
-        tx.set(reference, fields, { mergeFields: Object.keys(fields) });
+        writeMenu(tx, reference, snapshot, fields);
         return revision;
       });
     },
-    saveSitePages: (changes) =>
-      dbSdk.setDoc(dbSdk.doc(db, "tienda", "menu"), changes, { merge: true }),
+    saveSitePages(changes) {
+      const ref = dbSdk.doc(db, "tienda", "menu");
+      return dbSdk.runTransaction(db, async (tx) => writeMenu(tx, ref, await tx.get(ref), changes));
+    },
     saveCampaigns(campaigns, expected) {
       const reference = dbSdk.doc(db, "tienda", "menu"), campaignRevision = firestoreId();
       return dbSdk.runTransaction(db, async (tx) => {
         const snapshot = await tx.get(reference);
         if ((snapshot.data()?.campaignRevision || "") !== expected) throw campaignConflict();
-        tx.set(reference, { campaigns, campaignRevision }, { mergeFields: ["campaigns", "campaignRevision"] });
+        writeMenu(tx, reference, snapshot, { campaigns, campaignRevision });
         return campaignRevision;
       });
     },
@@ -2611,7 +2794,7 @@ async function initializeFirebase() {
       return dbSdk.runTransaction(db, async (tx) => {
         const snapshot = await tx.get(reference);
         if ((snapshot.data()?.brandPhrasesRevision || "") !== expected) throw phrasesConflict();
-        tx.set(reference, { brandPhrases, brandPhrasesRevision }, { mergeFields: ["brandPhrases", "brandPhrasesRevision"] });
+        writeMenu(tx, reference, snapshot, { brandPhrases, brandPhrasesRevision });
         return brandPhrasesRevision;
       });
     },
@@ -2625,6 +2808,7 @@ async function initializeFirebase() {
         const snapshot = await tx.get(reference);
         if ((snapshot.data()?.revision || "") !== expected) throw orderSettingsConflict();
         tx.set(reference, { tables, revision });
+        recordAudit(tx, reference, "configuracion", ["mesas"]);
         return revision;
       });
     },
@@ -2633,7 +2817,7 @@ async function initializeFirebase() {
       return dbSdk.runTransaction(db, async (tx) => {
         const snapshot = await tx.get(reference);
         if ((snapshot.data()?.deliveryRevision || "") !== expected) throw orderSettingsConflict();
-        tx.set(reference, { deliveryPricing, deliveryRevision }, { mergeFields: ["deliveryPricing", "deliveryRevision"] });
+        writeMenu(tx, reference, snapshot, { deliveryPricing, deliveryRevision });
         return deliveryRevision;
       });
     },
@@ -2643,30 +2827,35 @@ async function initializeFirebase() {
     },
     async updateKitchen(id, estado) {
       const batch = dbSdk.writeBatch(db), actualizadoEn = dbSdk.serverTimestamp();
-      batch.update(dbSdk.doc(db, "pedidos", id), { estado, status: estado, actualizadoEn, statusUpdatedAt: actualizadoEn });
+      const value = { estado, status: estado, actualizadoEn, statusUpdatedAt: actualizadoEn };
+      if (estado === "Pagado") {
+        const source = orders.find((row) => row.id === id) || kitchenOrders.find((row) => row.id === id);
+        if (!source) throw new Error("missing-kitchen-order");
+        Object.assign(value, { pagadoEn: actualizadoEn, fechaPago: dateKey(), stockUnits: BarrioAccountingCore.stockMovement(source, menu) });
+      }
+      batch.update(dbSdk.doc(db, "pedidos", id), value);
       batch.update(dbSdk.doc(db, "seguimiento", id), { estado, actualizadoEn });
       batch.update(dbSdk.doc(db, "cocina", id), { estado, actualizadoEn });
       await batch.commit();
     },
-    update: async (id, value, order) => {
-      await dbSdk.updateDoc(dbSdk.doc(db, "pedidos", id), value);
+    update: async (id, value) => {
+      const ref = dbSdk.doc(db, "pedidos", id);
       const trackingRef = dbSdk.doc(db, "seguimiento", id);
       try {
-        const tracking = await dbSdk.getDoc(trackingRef);
-        await dbSdk.setDoc(
-          trackingRef,
-          tracking.exists()
-            ? { estado: value.estado, actualizadoEn: value.actualizadoEn }
-            : Object.assign(
-                publicTracking(order || orders.find((item) => item.id === id) || {}, value.estado),
-                { actualizadoEn: value.actualizadoEn },
-              ),
-          { merge: true },
-        );
+        await dbSdk.runTransaction(db, async (tx) => {
+          const [snapshot, tracking] = await Promise.all([tx.get(ref), tx.get(trackingRef)]);
+          if (!snapshot.exists()) throw new Error("missing-order");
+          const current = snapshot.data(), actualizadoEn = dbSdk.serverTimestamp();
+          const paid = value.estado === "Pagado" && current.estado !== "Pagado";
+          tx.update(ref, { ...value, actualizadoEn, statusUpdatedAt: actualizadoEn,
+            ...(paid ? { fechaPago: dateKey(), pagadoEn: actualizadoEn, stockUnits: BarrioAccountingCore.stockMovement(current, menu) } : {}) });
+          const update = { estado: value.estado, actualizadoEn };
+          tx.set(trackingRef, tracking.exists() ? update : { ...publicTracking(current, value.estado), ...update }, { merge: true });
+        });
         return { tracking: true };
       } catch (error) {
-        console.warn("El pedido se actualizó, pero no su seguimiento público.", error);
-        return { tracking: false };
+        console.warn("No se pudo actualizar el pedido y su seguimiento.", error);
+        throw error;
       }
     },
     async deleteOrder(id) {
@@ -2729,7 +2918,7 @@ async function initializeFirebase() {
       );
     },
     createLocalSale: (id, value) =>
-      dbSdk.setDoc(dbSdk.doc(db, "ventas_local", id), value),
+      dbSdk.setDoc(dbSdk.doc(db, "ventas_local", id), { ...value, stockUnits: BarrioAccountingCore.stockMovement(value, menu) }),
     async voidLocalSale(id, reason, uid) {
       const auditId = firestoreId();
       const batch = dbSdk.writeBatch(db);
@@ -2749,7 +2938,12 @@ async function initializeFirebase() {
       await batch.commit();
     },
     createClosing: (id, value) => dbSdk.setDoc(dbSdk.doc(db, "cierres", id), value),
-    saveStaff: (uid, value) => dbSdk.setDoc(dbSdk.doc(db, "staff", uid), value),
+    saveStaff(uid, value) {
+      const ref = dbSdk.doc(db, "staff", uid), batch = dbSdk.writeBatch(db);
+      batch.set(ref, value);
+      recordAudit(batch, ref, "equipo", ["nombre", "rol", "activo"]);
+      return batch.commit();
+    },
   };
   authSdk.onAuthStateChanged(auth, async (user) => {
     if (!user) {
@@ -2765,6 +2959,15 @@ async function initializeFirebase() {
       const data = staff.exists() ? staff.data() : null;
       if (data?.activo === true && data?.rol === "empleado") {
         startPanel(user, "empleado", data);
+        const revoke = () => {
+          stopPanel();
+          authSdk.signOut(auth).catch(console.error);
+        };
+        unsubscribeStaff = dbSdk.onSnapshot(dbSdk.doc(db, "staff", user.uid), (snapshot) => {
+          if (auth.currentUser?.uid !== user.uid) return;
+          const current = snapshot.data();
+          if (current?.activo !== true || current.rol !== "empleado") revoke();
+        }, revoke);
         return;
       }
     } catch (error) {

@@ -91,9 +91,10 @@ try {
   const anonymous = environment.unauthenticatedContext().firestore();
   const validId = await assertSucceeds(submitOrder(anonymous));
 
-  await rejectsOrder({ withTracking: false });
-  await rejectsOrder({ order: { total: 0, subtotal: 0 } });
-  await rejectsOrder({ order: { total: 500, subtotal: 500 } });
+  if (rulesFile.endsWith(".transition")) await assertSucceeds(submitOrder(anonymous, { withTracking: false }));
+  else await rejectsOrder({ withTracking: false });
+  await rejectsOrder({ order: { total: 0 } });
+  await rejectsOrder({ order: { total: 500 } });
   await rejectsOrder({ order: { subtotal: 13000 } });
   await rejectsOrder({ order: { subtotal: 12000, total: 5000, descuento: 7000 } });
   await rejectsOrder({ order: { domicilio: 100 } });
@@ -140,7 +141,44 @@ try {
     updateDoc(doc(other, "seguimiento", secondId), { estado: "Preparando" }),
   );
 
-  console.log("Pruebas de reglas Firestore: 27 casos aprobados.");
+  const employee = environment.authenticatedContext("turno-fase7").firestore();
+  await assertSucceeds(setDoc(doc(owner, "staff", "turno-fase7"), { activo: true, rol: "empleado" }));
+  await assertSucceeds(getDoc(doc(employee, "tienda/menu")));
+  await assertFails(setDoc(doc(employee, "tienda/menu"), { precios: {} }));
+  for (const name of ["gastos", "soportes_gastos", "costos", "inventario", "cierres", "auditoria", "pedidos"]) {
+    await assertFails(getDoc(doc(anonymous, name, "ejemplo")));
+    await assertFails(getDoc(doc(employee, name, "ejemplo")));
+  }
+  const day = new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Bogota" }).format(new Date());
+  const amounts = { efectivo: 12000, nequi: 0, breb: 0, bancolombia: 0, daviplata: 0, otro: 0 };
+  const closing = { version: 2, fecha: day, creadoEn: serverTimestamp(), empleadoUid: OWNER_UID, empleadoNombre: "Dueño", esperado: amounts, contado: { ...amounts, efectivo: 11000 }, notas: "Prueba" };
+  await assertFails(setDoc(doc(employee, "cierres", "caja-general-" + day), { ...closing, empleadoUid: "turno-fase7" }));
+  await assertSucceeds(setDoc(doc(owner, "cierres", "caja-general-" + day), closing));
+  await assertFails(setDoc(doc(owner, "cierres", "caja-general-" + day), closing));
+  await assertSucceeds(getDocs(collection(owner, "cierres")));
+
+  const id = "gasto-fase-7-00000000000";
+  const expense = { fecha: day, tipo: "Compra", categoria: "Hielo", proveedor: "Proveedor", valor: 9000, notas: "", tieneSoporte: true, actorUid: OWNER_UID, creadoEn: serverTimestamp() };
+  await assertFails(setDoc(doc(owner, "gastos", id), expense));
+  const batch = writeBatch(owner);
+  batch.set(doc(owner, "gastos", id), expense);
+  batch.set(doc(owner, "soportes_gastos", id), { foto: "data:image/jpeg;base64,Zm90bw==" });
+  await assertSucceeds(batch.commit());
+  await assertSucceeds(getDoc(doc(owner, "soportes_gastos", id)));
+  await assertFails(getDoc(doc(employee, "soportes_gastos", id)));
+  await assertFails(getDocs(collection(owner, "soportes_gastos")));
+
+  const common = { nombre: "Licor · Copa", actorUid: OWNER_UID, actualizadoEn: serverTimestamp(), revision: "revision-fase7-00000001" };
+  await assertSucceeds(setDoc(doc(owner, "costos", "licor"), { ...common, valor: 2000, receta: "Una porción" }));
+  await assertSucceeds(setDoc(doc(owner, "inventario", "licor"), { ...common, base: 10, minimo: 3, fecha: day }));
+  await assertFails(setDoc(doc(employee, "costos", "licor"), { ...common, valor: 1, receta: "" }));
+  const audit = { tipo: "configuracion", recurso: "tienda/menu", campos: ["precios"], creadoEn: serverTimestamp(), actorUid: OWNER_UID };
+  const auditId = "audit-fase-7-000000000000";
+  await assertSucceeds(setDoc(doc(owner, "auditoria", auditId), audit));
+  await assertFails(setDoc(doc(employee, "auditoria", auditId + "1"), { ...audit, actorUid: "turno-fase7" }));
+  await assertFails(updateDoc(doc(owner, "auditoria", auditId), { campos: ["cambiado"] }));
+
+  console.log("Reglas de Firestore: pedidos, permisos contables, cierre único, fotos privadas y auditoría verificados.");
 } finally {
   await environment.cleanup();
 }

@@ -100,7 +100,9 @@
           </aside>
         </div>
         <section class="card pos-history"><div class="section-head"><div><h3>Mis ventas de hoy</h3><small>${validSales.length} ventas · ${money(validSales.reduce((sum, sale) => sum + (Number(sale.total) || 0), 0), ctx)}</small></div>${state.lastSale ? "<button data-pos-undo type=\"button\">Deshacer última</button>" : ""}</div><div class="pos-payments">${paymentRows || "<span class=\"muted\">Todavía no hay ventas registradas.</span>"}</div>${validSales.slice(0, 8).map((sale) => `<div class="pos-sale"><span>${saleDate(sale.creadoEn).toLocaleTimeString("es-CO", { hour: "numeric", minute: "2-digit" })} · ${ctx.esc(sale.metodoPago)}</span><b>${money(sale.total, ctx)}</b>${ctx.role === "owner" && !sale.anulada ? `<button data-pos-void="${sale.id}" type="button">Anular</button>` : ""}</div>`).join("")}</section>
-        <section class="card pos-closing"><h3>Cierre de caja</h3><p>Efectivo esperado de tus ventas: <b>${money(cashExpected, ctx)}</b></p><div class="pos-closing-fields"><label>Efectivo contado <input id="posCounted" type="number" min="0" inputmode="numeric"></label><label>Notas <input id="posClosingNotes" maxlength="300"></label><button data-pos-close type="button">Guardar cierre</button></div></section>
+        <section class="card pos-closing"><h3>Cierre de caja</h3>${ctx.role === "owner"
+          ? '<button class="secondary" type="button" data-pos-accounting>Ir al cierre diario</button>'
+          : `<p>Efectivo esperado de tus ventas: <b>${money(cashExpected, ctx)}</b></p><div class="pos-closing-fields"><label>Efectivo contado <input id="posCounted" type="number" min="0" inputmode="numeric"></label><label>Notas <input id="posClosingNotes" maxlength="300"></label><button data-pos-close type="button">Guardar cierre</button></div>`}</section>
         ${ctx.role === "owner" ? `<section class="card pos-staff"><h3>Equipo de mostrador</h3><p class="muted">La cuenta se crea primero en Firebase Authentication.</p><div class="pos-staff-fields"><label>UID <input id="staffUid" maxlength="128"></label><label>Nombre <input id="staffName" maxlength="60"></label><label class="check"><input id="staffActive" type="checkbox" checked> Activo</label><button data-pos-staff type="button">Guardar empleado</button></div></section>` : ""}
       </section>`;
     bind(ctx);
@@ -138,6 +140,7 @@
       if (button.hasAttribute("data-pos-save")) return save(ctx);
       if (button.hasAttribute("data-pos-undo")) return undo(ctx);
       if (button.dataset.posVoid) return voidSale(ctx, button.dataset.posVoid);
+      if (button.hasAttribute("data-pos-accounting") && ctx.role === "owner") return ctx.onAccounting();
       if (button.hasAttribute("data-pos-close")) return closeCash(ctx);
       if (button.hasAttribute("data-pos-staff")) return saveStaff(ctx);
     };
