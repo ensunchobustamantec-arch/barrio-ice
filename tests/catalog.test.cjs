@@ -1,9 +1,11 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const { generateKeyPairSync, verify } = require("node:crypto");
 const catalog = require("../shared/catalog.js");
 const daily = require("../shared/daily-pricing.js");
 const { mergeMenu } = require("../shared/menu-schema.js");
 const order = require("../api/catalog-order.js");
+const { serviceAccount } = require("../server/firestore-rest.js");
 
 const menu = mergeMenu({
   aperturaManual: "abierta",
@@ -64,6 +66,63 @@ function firestoreValue(value) {
   return { stringValue: value };
 }
 const fields = (value) => Object.fromEntries(Object.entries(value).map(([key, item]) => [key, firestoreValue(item)]));
+
+test("El QR usa la credencial de Vercel aunque el JSON tenga espacios y registra los fallos sin exponer secretos", async (t) => {
+  const key = "BARRIO_FIREBASE_SERVICE_ACCOUNT";
+  const previous = process.env[key];
+  t.after(() => {
+    if (previous === undefined) delete process.env[key];
+    else process.env[key] = previous;
+  });
+  const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+  const pem = privateKey.export({ type: "pkcs8", format: "pem" });
+  const account = { project_id: "barrio-ice", client_email: "vercel-qr@example.test", private_key_id: "test-key", private_key: pem };
+  const json = JSON.stringify(account);
+  for (const value of ["\uFEFF\n" + json + "  ", Buffer.from(json).toString("base64"), JSON.stringify(json)]) {
+    process.env[key] = value;
+    assert.deepEqual(serviceAccount(), account);
+  }
+  process.env[key] = "  \n" + JSON.stringify({ ...account, private_key: pem.replace(/\n/g, "\\n") });
+  const qr = "c".repeat(32);
+  let oauthFailure = true, firestoreFailure = true;
+  t.mock.method(global, "fetch", async (url, options) => {
+    if (url === "https://oauth2.googleapis.com/token") {
+      const [header, payload, signature] = options.body.get("assertion").split(".");
+      assert.equal(JSON.parse(Buffer.from(header, "base64url")).kid, account.private_key_id);
+      assert.equal(verify("RSA-SHA256", Buffer.from(header + "." + payload), publicKey, Buffer.from(signature, "base64url")), true);
+      return oauthFailure
+        ? Response.json({ error: "invalid_grant", error_description: "Invalid JWT Signature: " + qr }, { status: 400 })
+        : Response.json({ access_token: "test-token", expires_in: 3600 });
+    }
+    assert.equal(options.headers.Authorization, "Bearer test-token");
+    if (url.endsWith("/tienda/menu")) return Response.json({ fields: fields(menu) });
+    assert.match(url, /\/tienda\/mesas$/);
+    return firestoreFailure
+      ? Response.json({ error: { status: "PERMISSION_DENIED", message: qr } }, { status: 403 })
+      : Response.json({ fields: fields({ tables: [{ id: "mesa-5", label: "5", active: true, token: qr }] }) });
+  });
+  const logs = t.mock.method(console, "error", () => {});
+  async function lookup(token) {
+    let status, data;
+    await order({ method: "GET", query: { canal: "local", mesa: "mesa-5", qr: token } }, {
+      setHeader() {},
+      status(code) { status = code; return this; },
+      json(value) { data = value; },
+    });
+    return { status, data };
+  }
+  const unavailable = { status: 503, data: { code: "table-unavailable" } };
+  assert.deepEqual(await lookup(qr), unavailable);
+  oauthFailure = false;
+  assert.deepEqual(await lookup(qr), unavailable);
+  firestoreFailure = false;
+  assert.equal((await lookup("0".repeat(32))).status, 404);
+  assert.deepEqual(await lookup(qr), { status: 200, data: { mesa: { id: "mesa-5", label: "5", kind: "mesa", sede: "" } } });
+  assert.deepEqual(logs.mock.calls.map((call) => call.arguments), [
+    ["[qr-validation]", "google-oauth", 400, "jwt-signature"],
+    ["[qr-validation]", "firestore-read", 403, "PERMISSION_DENIED"],
+  ]);
+});
 
 test("Vercel confirma precio e identidad del producto, mayoría de edad y registro conjunto de pedido y seguimiento", async (t) => {
   const writes = [];
@@ -135,7 +194,6 @@ test("El registro REST funciona contra las reglas del emulador", { skip: !proces
 test("La mesa, el seguimiento, la cocina y las tarifas funcionan con Firestore", { skip: !process.env.FIRESTORE_EMULATOR_HOST }, async (t) => {
   const { initializeTestEnvironment, assertFails } = require("@firebase/rules-unit-testing");
   const { doc, getDoc, setDoc, writeBatch, serverTimestamp, updateDoc, onSnapshot } = require("firebase/firestore");
-  const { generateKeyPairSync } = require("node:crypto");
   const fs = require("node:fs");
   const rulesPath = process.env.FIRESTORE_RULES_FILE || "firestore.rules";
   const environment = await initializeTestEnvironment({ projectId: "barrio-ice",
