@@ -8,7 +8,7 @@ const admin = fs.readFileSync("../admin/admin.js", "utf8");
 const whatsapp = fs.readFileSync("../shared/whatsapp.js", "utf8");
 assert.match(storefront, /orderMessage/);
 assert.match(storefront, /\\u\{1F9CA\}/);
-assert.match(checkout, /buildWhatsAppUrl\(menu\.whatsapp, orderMessage\(order\)\)/);
+assert.match(checkout, /buildWhatsAppUrl\(menu\.whatsapp, orderMessage\(order, locationUrl\)\)/);
 assert.match(admin, /buildWhatsAppUrl\(phone, orderWhatsapp\(order, status\)\)/);
 assert.match(whatsapp, /encodeURIComponent\(String\(message/);
 assert.doesNotMatch(whatsapp, /encodeURI\(|escape\(/);

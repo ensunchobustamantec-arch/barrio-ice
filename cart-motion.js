@@ -78,8 +78,9 @@
     document.documentElement.style.scrollBehavior = "auto";
     window.scrollTo(0, cartScrollY);
     document.documentElement.style.scrollBehavior = scrollBehavior;
-    if (cartReturnFocus?.isConnected)
+    if (cartReturnFocus?.isConnected && !cartReturnFocus.hidden)
       cartReturnFocus.focus({ preventScroll: true });
+    else $("cartTop")?.focus({ preventScroll: true });
     cartReturnFocus = null;
   }
   $("cartTop").onclick = openCartWithFocus;
@@ -95,6 +96,7 @@
     "keydown",
     (event) => {
       if (!cartOpen) return;
+      if (document.querySelector("#clearCartDialog[open]")) return;
       if (event.key === "Escape") {
         event.preventDefault();
         closeCartWithFocus();

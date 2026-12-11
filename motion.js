@@ -189,7 +189,6 @@
   function refreshCartPresentation() {
     const result = totals();
     const summaryNode = $("summary");
-    const previousSummaryTotal = Number(summaryNode.dataset.animatedValue);
     const qty = cart.reduce((sum, item) => sum + (+item.q || 0), 0);
     $$(".count").forEach((node) => {
       node.textContent = qty;
@@ -216,7 +215,7 @@
           (item.s ? " · " + esc(item.s) : "") +
           "</b><small>" +
           fmt(item.p) +
-          " c/u</small>" +
+          ' c/u</small><button class="text-action remove-line" type="button" data-remove="' + esc(item.k) + '" aria-label="Quitar ' + esc(flavorText(item)) + '">Quitar</button>' +
           offerSelect +
           '</div><div class="qty"><button data-change="' +
           esc(item.k) +
@@ -255,16 +254,8 @@
         '</b></div><div class="discount"><span>Ahorro por promo</span><b>' +
         (result.discount ? "−" : "") +
         fmt(result.discount) +
-        '</b></div><div><span>Domicilio</span><b>Se paga aparte</b></div><div class="total"><span>Total</span><b>' +
-        fmt(result.total) +
-        "</b></div>"
+        '</b></div>' + ($("delivery").value === "domicilio" ? '<div><span>Domicilio</span><b>Se paga aparte</b></div>' : '')
       : "";
-    summaryNode.dataset.animatedValue = String(result.total);
-    animateCurrency(
-      summaryNode.querySelector(".total b"),
-      result.total,
-      previousSummaryTotal,
-    );
     $("nudge").textContent =
       result.nudge ||
       (dayPlan().g

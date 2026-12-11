@@ -1,0 +1,35 @@
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const vm = require("node:vm");
+const { execFileSync } = require("node:child_process");
+const root = path.resolve(__dirname, "..");
+const fixture = path.join(__dirname, "test-results/build-check");
+for (const file of ["scripts/stamp-version.mjs", "sw.js", "admin/sw.js", "shared/menu-schema.js"]) {
+  fs.mkdirSync(path.dirname(path.join(fixture, file)), { recursive: true });
+  fs.copyFileSync(path.join(root, file), path.join(fixture, file));
+}
+const output = execFileSync(process.execPath, ["scripts/stamp-version.mjs"], {
+  cwd: fixture, encoding: "utf8",
+  env: { SystemRoot: process.env.SystemRoot, VERCEL_GIT_COMMIT_SHA: "audit123456789012345", BARRIO_APP_CHECK_SITE_KEY: "" },
+});
+assert.match(output, /BUILD_ID = audit12345/);
+for (const file of ["sw.js", "admin/sw.js"]) {
+  assert.doesNotMatch(fs.readFileSync(path.join(fixture, file), "utf8"), /__BUILD_ID__/);
+  assert.match(fs.readFileSync(path.join(root, file), "utf8"), /__BUILD_ID__/, "Do not stamp the working tree");
+}
+const changed = ["storefront.js", "checkout.js", "motion.js", "cart-motion.js", "hero-scene.js", "frozen-ui.js", "delivery-location.js", "cart-actions.js", "catalog-tools.js", "product-motion.js", "campaigns.js", "shared/campaigns.js", "store-firebase.js", "intro.js", "sw.js", "admin/sw.js"];
+for (const file of changed) new vm.Script(fs.readFileSync(path.join(root, file), "utf8"), { filename: file });
+const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
+for (const match of html.matchAll(/(?:src|href)="((?:\.\/|\/)[^"?#]+\.(?:js|css|webp))"/g)) {
+  assert.ok(fs.existsSync(path.join(root, match[1].replace(/^(?:\.\/|\/)/, ""))), "Missing asset: " + match[1]);
+}
+for (const file of ["sw.js", "admin/sw.js"]) {
+  const source = fs.readFileSync(path.join(root, file), "utf8");
+  const shell = source.slice(source.indexOf("const SHELL"), source.indexOf("];", source.indexOf("const SHELL")));
+  for (const match of shell.matchAll(/"(\/[^"\n]*)"/g)) {
+    const target = match[1].endsWith("/") ? match[1] + "index.html" : match[1];
+    assert.ok(fs.existsSync(path.join(root, target.slice(1))), "Missing cached asset: " + target);
+  }
+}
+console.log("Build OK: real Vercel stamp command, browser JS syntax, HTML assets and both worker caches.");

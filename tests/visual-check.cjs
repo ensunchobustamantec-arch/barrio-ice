@@ -482,7 +482,7 @@ const server = http.createServer((request, response) => {
             .querySelector(".hero .lede")
             ?.getBoundingClientRect().top,
           statusBottom: document
-            .querySelector(".hero > .eyebrow")
+            .querySelector(".hero .eyebrow")
             ?.getBoundingClientRect().bottom,
           promoTop: document
             .getElementById("promoText")
@@ -541,9 +541,9 @@ const server = http.createServer((request, response) => {
         );
         if (width < 901) {
           assert.ok(
-            measurements.statusBottom < measurements.logoTop &&
-              measurements.logoTop < measurements.titleTop,
-            `en móvil, el hero debe ordenar estado, logo y texto: ${JSON.stringify(measurements)}`,
+            measurements.statusBottom < measurements.titleTop &&
+              measurements.titleTop < measurements.logoTop,
+            `en móvil, el texto y la compra deben aparecer antes del escenario de productos: ${JSON.stringify(measurements)}`,
           );
         } else {
           assert.ok(
@@ -837,8 +837,8 @@ const server = http.createServer((request, response) => {
           const longOrder = await page.evaluate(() => ({
             lines: document.querySelectorAll("#lines .cart-line").length,
             sheetScrolls:
-              document.getElementById("sheet").scrollHeight >
-              document.getElementById("sheet").clientHeight,
+              document.querySelector(".sheet-scroll").scrollHeight >
+              document.querySelector(".sheet-scroll").clientHeight,
             horizontalOverflow:
               document.documentElement.scrollWidth >
               document.documentElement.clientWidth,

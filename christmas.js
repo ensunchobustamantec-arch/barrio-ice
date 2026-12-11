@@ -28,7 +28,7 @@
       snow.append(group);
     }
     document.body.append(scene);
-    const status = document.querySelector(".hero > .eyebrow");
+    const status = document.querySelector(".hero .eyebrow");
     if (status) {
       banner = document.createElement("span");
       banner.className = "bi-x-season-banner";

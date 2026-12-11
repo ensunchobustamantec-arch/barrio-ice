@@ -122,6 +122,7 @@
     <link rel="stylesheet" href="./promo-2x1.css" />
     <link rel="stylesheet" href="./themes.css" />
     <link rel="stylesheet" href="./christmas.css" />
+    <link rel="stylesheet" href="./storefront-upgrade.css" />
   </head>
   <body>
     <section id="barrioIntro" class="barrio-intro"></section>
@@ -166,7 +167,7 @@
             soltar el calor de Montería.
           </p>
           <div class="buttons">
-            <a class="primary" href="#sabores">Pedir algo frío ↓</a
+            <a class="primary" href="#catalogo">Pedir algo frío ↓</a
             ><button class="secondary" id="repeat">↻ Repetir mi pedido</button>
           </div>
           <div class="promo-ticker" role="note" aria-label="2x1 en días seleccionados">
@@ -176,6 +177,16 @@
             </div>
           </div>
         </div>
+      </section>
+      <section class="shell campaign-section" id="campaignSection" aria-label="Promociones y novedades" hidden><div id="campaignCards" class="campaign-cards"></div></section>
+      <section class="catalog-tools shell" id="catalogo" aria-labelledby="catalogTitle">
+        <div class="catalog-tools-head"><div><span class="eyebrow">La carta del barrio</span><h2 id="catalogTitle">Encuentra tu frío</h2></div><button id="surpriseProduct" class="secondary" type="button" disabled>✦ Sorpréndeme</button></div>
+        <div class="catalog-search"><label class="sr-only" for="catalogSearch">Buscar productos</label><input id="catalogSearch" type="search" placeholder="Busca un sabor, una bebida o un combo" autocomplete="off" /><button id="clearSearch" class="text-action" type="button" hidden>Limpiar</button></div>
+        <nav id="catalogFilters" class="catalog-filters" aria-label="Categorías de productos">
+          <button type="button" data-category="all" aria-pressed="true">Todo</button><button type="button" data-category="flavors" aria-pressed="false" hidden>Granizados</button><button type="button" data-category="combos" aria-pressed="false" hidden>Combos</button><button type="button" data-category="drinks" aria-pressed="false" hidden>Bebidas</button>
+        </nav>
+        <p id="catalogResults" role="status" aria-live="polite">Cargando la carta…</p>
+        <div id="catalogLoadError" class="notice" role="alert" hidden>No pudimos actualizar la carta. Revisa tu conexión y vuelve a intentarlo. <button id="retryCatalog" class="text-action" type="button">Reintentar</button></div>
       </section>
       <section class="section shell" id="sabores">
         <div class="head">
@@ -187,7 +198,6 @@
         </div>
         <div class="week" id="week"></div>
         <div class="catalog-scene">
-          <aside class="flavor-showcase" aria-hidden="true"><div class="showcase-cup"></div><span class="showcase-name"></span></aside>
           <div class="grid" id="flavors"></div>
         </div>
         <aside id="biXBuilder" class="bi-x-builder hide" aria-live="polite"></aside>
@@ -195,7 +205,7 @@
           Mitad y mitad · combina dos sabores
         </button>
       </section>
-      <section class="section shell">
+      <section class="section shell" id="combosSection">
         <div class="head">
           <div>
             <h2>Combos del barrio</h2>
@@ -204,7 +214,7 @@
         </div>
         <div class="grid" id="combos"></div>
       </section>
-      <section class="section shell">
+      <section class="section shell" id="drinksSection">
         <div class="head">
           <div>
             <h2>Para acompañar</h2>
@@ -221,11 +231,13 @@
           <a class="primary" href="#sabores">Lo quiero probar</a>
         </div>
       </section>
+      <section class="section shell brand-story" aria-labelledby="brandStoryTitle"><div><span class="eyebrow">Cold Flow · Montería</span><h2 id="brandStoryTitle">Del barrio, para tu parche</h2><p id="brandStoryCopy"></p></div><a class="secondary" href="#catalogo">Armar mi pedido ↗</a></section>
       <section class="section shell">
         <div class="info">
           <article>
             <h3>📍 Desde Montería</h3>
             <p>Tu barrio merece un frío bien servido.</p>
+            <p id="businessAddress" hidden></p><p id="businessHours" class="business-hours" hidden></p>
             <a id="maps" target="_blank" rel="noopener">Ver ubicación →</a>
           </article>
           <article>
@@ -335,7 +347,7 @@
         </div>
       </section>
     </main>
-    <button class="fab" id="fab">
+    <button class="fab" id="fab" hidden>
       <span>Mi pedido <span class="badge count">0</span></span
       ><strong id="fabTotal">$0</strong>
     </button>
@@ -345,8 +357,8 @@
       id="floatWa"
       target="_blank"
       rel="noopener"
-      aria-label="Escribir a Barrio Ice"
-      >◉</a
+      aria-label="Hablar por WhatsApp"
+      ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M20.5 11.5a8.5 8.5 0 0 1-12.7 7.4L3 20l1.2-4.6A8.5 8.5 0 1 1 20.5 11.5Z"/><path d="m8 7 2 3-1 1c1 2 2 3 4 4l1-1 3 1c0 2-2 3-4 2-4-1-7-4-7-7 0-2 1-3 2-3Z"/></svg></a
     >
     <button id="biXSoundToggle" class="bi-x-sound-toggle" type="button" aria-pressed="true">◒ Sonido</button>
     <div class="scrim" id="scrim"></div>
@@ -362,6 +374,8 @@
         <h2>Tu pedido</h2>
         <button class="close" id="close" aria-label="Cerrar">✕</button>
       </div>
+      <div class="sheet-scroll">
+      <button id="clearCart" class="text-action clear-cart" type="button">Vaciar pedido</button>
       <div id="lines"></div>
       <div class="summary" id="summary"></div>
       <p class="notice" id="nudge"></p>
@@ -388,13 +402,25 @@
           </select>
         </div>
         <div id="addressBox">
+          <div class="delivery-location">
+            <button id="useLocation" class="secondary" type="button">Usar mi ubicación</button>
+            <p id="locationStatus" role="status" aria-live="polite">Comparte tu ubicación o escribe tu dirección abajo.</p>
+            <div id="locationActions" hidden>
+              <a id="locationMap" class="location-map" target="_blank" rel="noopener noreferrer">Ver en el mapa ↗</a>
+              <button id="removeLocation" class="text-action" type="button">Quitar ubicación</button>
+            </div>
+            <small>La ubicación se comparte solo en el mensaje de WhatsApp.</small>
+          </div>
           <div class="field">
-            <label for="address">Dirección y barrio</label
+            <label for="address">Dirección</label
             ><input
               id="address"
               maxlength="140"
               autocomplete="street-address"
             />
+          </div>
+          <div class="field">
+            <label for="neighborhood">Barrio</label><input id="neighborhood" maxlength="60" autocomplete="address-level3" />
           </div>
           <div class="field">
             <label for="reference">Referencia</label
@@ -439,22 +465,35 @@
             >Confirmo que soy mayor de 18 años.</span
           ></label
         >
-        <div class="total"><span>Total</span><span id="total">$0</span></div>
+      </form>
+      </div>
+      <div class="checkout-dock">
+        <div class="total"><span>Total <small id="deliveryTotalNote">domicilio aparte</small></span><span id="total">$0</span></div>
         <p class="error" id="checkoutError" role="alert"></p>
-        <button class="primary send" id="send" type="submit">
+        <button class="primary send" id="send" type="submit" form="checkout">
           Enviar pedido por WhatsApp ↗
         </button>
         <p class="send-help">
           WhatsApp abrirá el mensaje listo. Para enviarlo al negocio, toca Enviar dentro de WhatsApp.
         </p>
-      </form>
+      </div>
     </aside>
+    <dialog id="clearCartDialog" class="checkout-confirm" aria-labelledby="clearCartTitle">
+      <h2 id="clearCartTitle">¿Vaciar tu pedido?</h2>
+      <p>Se quitarán los productos que elegiste.</p>
+      <form method="dialog"><button class="secondary" value="cancel">Seguir pidiendo</button><button id="confirmClearCart" class="primary" value="clear">Sí, vaciar</button></form>
+    </dialog>
+    <dialog id="surpriseDialog" class="surprise-dialog" aria-labelledby="surpriseTitle">
+      <div class="sheet-head"><div><span class="eyebrow">Un giro de sabor</span><h2 id="surpriseTitle">¿Te provoca este?</h2></div><button id="closeSurprise" class="close" type="button" aria-label="Cerrar recomendación">✕</button></div>
+      <div id="surpriseCard"></div><button id="anotherSurprise" class="text-action" type="button">Probar con otro</button>
+    </dialog>
 
     <script defer src="./shared/daily-pricing.js"></script>
     <script defer src="./pricing.js"></script>
     <script defer src="./shared/menu-schema.js"></script>
     <script defer src="./shared/features.js"></script>
     <script defer src="./shared/whatsapp.js"></script>
+    <script defer src="./shared/campaigns.js"></script>
     <script defer src="./age-gate.js"></script>
     <script defer src="./client-sound.js"></script>
     <script defer src="./themes.js"></script>
@@ -464,8 +503,13 @@
     <script defer src="./hero-scene.js"></script>
     <script defer src="./storefront.js"></script>
     <script defer src="./motion.js"></script>
+    <script defer src="./delivery-location.js"></script>
     <script defer src="./checkout.js"></script>
     <script defer src="./cart-motion.js"></script>
+    <script defer src="./cart-actions.js"></script>
+    <script defer src="./catalog-tools.js"></script>
+    <script defer src="./product-motion.js"></script>
+    <script defer src="./campaigns.js"></script>
     <script defer src="./granizado-builder.js"></script>
   </body>
 </html>
