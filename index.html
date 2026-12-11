@@ -178,6 +178,7 @@
           </div>
         </div>
       </section>
+      <section class="shell campaign-section" id="campaignSection" aria-label="Promociones y novedades" hidden><div id="campaignCards" class="campaign-cards"></div></section>
       <section class="catalog-tools shell" id="catalogo" aria-labelledby="catalogTitle">
         <div class="catalog-tools-head"><div><span class="eyebrow">La carta del barrio</span><h2 id="catalogTitle">Encuentra tu frío</h2></div><button id="surpriseProduct" class="secondary" type="button" disabled>✦ Sorpréndeme</button></div>
         <div class="catalog-search"><label class="sr-only" for="catalogSearch">Buscar productos</label><input id="catalogSearch" type="search" placeholder="Busca un sabor, una bebida o un combo" autocomplete="off" /><button id="clearSearch" class="text-action" type="button" hidden>Limpiar</button></div>
@@ -231,11 +232,13 @@
           <a class="primary" href="#sabores">Lo quiero probar</a>
         </div>
       </section>
+      <section class="section shell brand-story" aria-labelledby="brandStoryTitle"><div><span class="eyebrow">Cold Flow · Montería</span><h2 id="brandStoryTitle">Del barrio, para tu parche</h2><p id="brandStoryCopy"></p></div><a class="secondary" href="#catalogo">Armar mi pedido ↗</a></section>
       <section class="section shell">
         <div class="info">
           <article>
             <h3>📍 Desde Montería</h3>
             <p>Tu barrio merece un frío bien servido.</p>
+            <p id="businessAddress" hidden></p><p id="businessHours" class="business-hours" hidden></p>
             <a id="maps" target="_blank" rel="noopener">Ver ubicación →</a>
           </article>
           <article>
@@ -491,6 +494,7 @@
     <script defer src="./shared/menu-schema.js"></script>
     <script defer src="./shared/features.js"></script>
     <script defer src="./shared/whatsapp.js"></script>
+    <script defer src="./shared/campaigns.js"></script>
     <script defer src="./age-gate.js"></script>
     <script defer src="./client-sound.js"></script>
     <script defer src="./themes.js"></script>
@@ -506,6 +510,7 @@
     <script defer src="./cart-actions.js"></script>
     <script defer src="./catalog-tools.js"></script>
     <script defer src="./product-motion.js"></script>
+    <script defer src="./campaigns.js"></script>
     <script defer src="./granizado-builder.js"></script>
   </body>
 </html>

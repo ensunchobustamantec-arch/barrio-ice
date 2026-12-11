@@ -30,6 +30,8 @@ const SHELL = [
   "/shared/menu-schema.js",
   "/shared/features.js",
   "/shared/whatsapp.js",
+  "/shared/campaigns.js",
+  "/campaigns.js",
   "/age-gate.js",
   "/client-sound.js",
   "/themes.js",
