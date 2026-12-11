@@ -193,6 +193,10 @@
         </div>
       </section>
       <section class="shell campaign-section" id="campaignSection" aria-label="Promoción activa" hidden><div id="campaignCards" class="campaign-cards"></div></section>
+      <section class="shell featured-campaigns" id="featuredCampaigns" aria-labelledby="featuredCampaignsTitle" hidden>
+        <div class="featured-campaigns-head"><h2 id="featuredCampaignsTitle">Eventos y promos</h2><a class="secondary" href="#eventos">Ver todos</a></div>
+        <div id="featuredCampaignCards" class="campaign-cards"></div>
+      </section>
     </div>
     <div id="carta" data-store-view="carta" hidden>
       <section class="catalog-tools shell" id="catalogo" aria-labelledby="catalogTitle">
@@ -370,6 +374,10 @@
         <p id="halfAgeNote" class="half-age-note" aria-live="polite"></p>
         <button id="halfAdd" class="primary" type="button">Agregar al pedido</button>
       </div>
+    </dialog>
+    <dialog id="campaignDetails" class="campaign-dialog" aria-labelledby="campaignDetailsTitle">
+      <button class="icon campaign-close" id="closeCampaignDetails" type="button" aria-label="Cerrar detalles" autofocus>×</button>
+      <div id="campaignDetailsContent"></div>
     </dialog>
     <main id="tracking" class="shell hide">
       <section class="tracker">

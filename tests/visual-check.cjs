@@ -162,7 +162,15 @@ function firebaseStub(file) {
       export function where() { return {}; }
       export function onSnapshot(ref, callback) {
         if (ref.query) callback({ docs: (ref.path === "pedidos" ? orders : []).map((order) => ({ id: order.id, data: () => order })) });
-        else if (ref.path === "tienda/menu") callback({ exists: () => true, data: () => menu });
+        else if (ref.path === "tienda/menu") {
+          callback({ exists: () => true, data: () => menu });
+          const syncMenu = (event) => {
+            if (event.key === "barrio-ice-visual-menu" && event.newValue)
+              callback({ exists: () => true, data: () => JSON.parse(event.newValue) });
+          };
+          window.addEventListener("storage", syncMenu);
+          return () => window.removeEventListener("storage", syncMenu);
+        }
         else if (ref.path.startsWith("seguimiento/")) {
           const data = tracking[ref.path];
           callback({ exists: () => !!data, id: ref.id, data: () => data });
@@ -1065,6 +1073,88 @@ const server = http.createServer((request, response) => {
           assert.ok(await diagnostics.locator("[data-diagnostic]").count() >= 9);
           const ownerConfig = await page.evaluate(() => localStorage.getItem("barrio-ice-visual-menu"));
           const ownerOrders = await page.evaluate(() => localStorage.getItem("barrio-ice-visual-orders"));
+          await page.locator("#editCampaigns").click();
+          const campaignEditor = page.locator("#campaignEditor");
+          const campaignForm = campaignEditor.locator("#campaignForm");
+          const saveCampaign = campaignEditor.locator("#saveCampaign");
+          await campaignEditor.getByRole("button", { name: "Crear evento o promo" }).click();
+          assert.equal(await campaignForm.locator('option[value="rifa"]').evaluate((option) => option.disabled), true);
+          await campaignForm.getByLabel("Título").fill("Evento de prueba");
+          await campaignForm.getByLabel("Descripción").fill("Una publicación con imagen y fechas de prueba.");
+          await campaignForm.getByLabel("Imagen (enlace HTTPS)").fill("https://example.test/evento.webp");
+          await campaignForm.getByLabel("Fecha de fin").fill("2026-10-06");
+          await saveCampaign.click();
+          assert.match(await campaignForm.getByLabel("Fecha de fin").evaluate((node) => node.validationMessage), /posterior/);
+          await campaignForm.getByLabel("Fecha de fin").fill("2026-10-07");
+          await campaignForm.getByLabel("Texto del botón").fill("Consultar la carta");
+          await campaignForm.getByLabel("Enlace del botón").fill("#carta");
+          await campaignForm.getByLabel("Activo", { exact: true }).check();
+          await saveCampaign.click();
+          const eventRow = campaignEditor.getByRole("button", { name: /Evento de prueba/ });
+          assert.match(await eventRow.innerText(), /Publicado/);
+          await campaignEditor.getByRole("button", { name: "Crear evento o promo" }).click();
+          await campaignForm.getByLabel("Título").fill("Promo de mañana");
+          await campaignForm.getByLabel("Tipo").selectOption("promo");
+          await campaignForm.getByLabel("Descripción").fill("Una promoción programada para la prueba.");
+          await campaignForm.getByLabel("Fecha de inicio").fill("2026-10-08");
+          await campaignForm.getByLabel("Fecha de fin").fill("2026-10-08");
+          await campaignForm.getByLabel("Activo", { exact: true }).check();
+          await saveCampaign.click();
+          const promoRow = campaignEditor.getByRole("button", { name: /Promo de mañana/ });
+          assert.match(await promoRow.innerText(), /Programado/);
+
+          const eventsPage = await context.newPage();
+          eventsPage.on("pageerror", (error) => errors.push(error.stack || error.message));
+          await interceptFirebase(eventsPage);
+          await eventsPage.addInitScript(freezeDate);
+          await eventsPage.route("https://example.test/evento.webp", (route) => route.fulfill({
+            contentType: "image/webp", path: path.join(root, "assets/brand/logo-dark.webp"),
+          }));
+          await eventsPage.goto(address + "/?e2e=1&intro=0#inicio", { waitUntil: "domcontentloaded" });
+          const featured = eventsPage.locator("#featuredCampaigns");
+          await featured.getByRole("heading", { name: "Evento de prueba" }).waitFor();
+          assert.equal(await featured.getByRole("heading", { name: "Promo de mañana" }).count(), 0);
+          assert.equal(await eventsPage.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+          await eventsPage.setViewportSize({ width: 1440, height: 900 });
+          const details = eventsPage.locator("#campaignDetails");
+          const openDetails = featured.getByRole("button", { name: "Ver detalles de Evento de prueba" });
+          await openDetails.click();
+          assert.equal(await details.isVisible(), true);
+          await details.locator("img").evaluate((image) => image.decode());
+          assert.equal(await details.getByRole("link", { name: "Consultar la carta" }).getAttribute("href"), "#carta");
+          await eventsPage.keyboard.press("Escape");
+          assert.equal(await openDetails.evaluate((button) => button === document.activeElement), true);
+          await featured.getByRole("link", { name: "Ver todos" }).click();
+          await eventsPage.locator("#eventos").getByRole("heading", { name: "Evento de prueba" }).waitFor();
+          await eventsPage.locator("#eventos").getByRole("link", { name: "Consultar la carta" }).click();
+          await eventsPage.waitForURL((url) => url.hash === "#carta");
+
+          await promoRow.click();
+          await campaignForm.getByLabel("Fecha de inicio").fill("2026-10-07");
+          await campaignForm.getByLabel("Título").fill("Promo temporal de prueba");
+          await saveCampaign.click();
+          const publishedPromo = campaignEditor.getByRole("button", { name: /Promo temporal de prueba/ });
+          assert.match(await publishedPromo.innerText(), /Publicado/);
+          await eventsPage.evaluate(() => { location.hash = "#inicio"; });
+          await featured.getByRole("heading", { name: "Promo temporal de prueba" }).waitFor();
+          await eventRow.click();
+          await campaignForm.getByLabel("Activo", { exact: true }).uncheck();
+          await saveCampaign.click();
+          await featured.getByRole("heading", { name: "Evento de prueba" }).waitFor({ state: "detached" });
+          await publishedPromo.click();
+          page.once("dialog", (dialog) => dialog.accept());
+          await campaignEditor.getByRole("button", { name: "Eliminar" }).click();
+          await featured.waitFor({ state: "hidden" });
+          const campaignConfig = await page.evaluate(() => JSON.parse(localStorage.getItem("barrio-ice-visual-menu")));
+          assert.deepEqual(campaignConfig.campaigns.map(({ title, active }) => [title, active]), [["Evento de prueba", false]]);
+          assert.deepEqual(campaignConfig.precios, JSON.parse(ownerConfig).precios);
+          assert.deepEqual(campaignConfig.promos, JSON.parse(ownerConfig).promos);
+          await eventsPage.close();
+          await campaignEditor.getByRole("button", { name: "Cerrar editor de eventos" }).click();
+          await page.evaluate((value) => localStorage.setItem("barrio-ice-visual-menu", value), ownerConfig);
+          await page.reload({ waitUntil: "domcontentloaded" });
+          await openAdmin();
+          await page.locator('[data-admin-tab="settings"]').click();
           await page.locator("#editOrderSettings").click();
           await page.locator("#newTable").click();
           await page.locator('#tableRows input[name="label"]').fill("7");
@@ -1395,7 +1485,7 @@ const server = http.createServer((request, response) => {
             "el documento público de seguimiento no debe incluir datos personales",
           );
           await page.waitForFunction(
-            () => !document.getElementById("trackingCopy")?.textContent.includes("Buscando"),
+            () => Boolean(document.querySelector("#steps .step.active")),
           );
           const trackingText = await page.locator("#trackingCopy, #trackingMeta").allTextContents();
           assert.match(

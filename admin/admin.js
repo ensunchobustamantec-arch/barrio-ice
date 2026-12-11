@@ -1281,7 +1281,7 @@ function beep() {
       esc(menu.promoBanner || "") +
       '</textarea></div><div class="field"><label>Mensaje de tienda cerrada</label><textarea id="closedSetting" maxlength="180">' +
       esc(menu.closedMessage || "") +
-      '</textarea></div><div class="save"><button class="primary" id="saveSettingsV4">Guardar ajustes</button><span id="settingsSaved" class="saved"></span></div></article>' + featureCard + '<article class="card"><h2>Mantenimiento</h2><p>Completa el seguimiento público de pedidos de los últimos 7 días que no tengan documento.</p><div class="admin-actions"><button class="secondary" id="repairTrackingV4">Reparar seguimiento de pedidos recientes</button><span id="trackingRepairResult" class="saved" role="status"></span></div></article><article class="card diagnostics" id="diagnosticsCard"><h2>Diagnóstico</h2><p>Estado actual del menú y la conexión.</p><ul class="diagnostic-list">' +
+      '</textarea></div><div class="save"><button class="primary" id="saveSettingsV4">Guardar ajustes</button><span id="settingsSaved" class="saved"></span></div></article><article class="card"><h2>Eventos y promos temporales</h2><p>Programa publicaciones para Eventos y el inicio de la tienda.</p><button id="editCampaigns" class="primary" type="button">Editar eventos y promos</button></article>' + featureCard + '<article class="card"><h2>Mantenimiento</h2><p>Completa el seguimiento público de pedidos de los últimos 7 días que no tengan documento.</p><div class="admin-actions"><button class="secondary" id="repairTrackingV4">Reparar seguimiento de pedidos recientes</button><span id="trackingRepairResult" class="saved" role="status"></span></div></article><article class="card diagnostics" id="diagnosticsCard"><h2>Diagnóstico</h2><p>Estado actual del menú y la conexión.</p><ul class="diagnostic-list">' +
       diagnosticsMarkup() +
       "</ul></article></div>";
     showPanelVersion();
@@ -1297,6 +1297,15 @@ function beep() {
           return revision;
         },
       });
+    };
+    $("editCampaigns").disabled = !menuLoaded;
+    $("editCampaigns").onclick = () => {
+      if (session.role !== "owner") return;
+      window.BarrioCampaignEditor.open(() => menu, async (campaigns, expected) => {
+        const campaignRevision = await store.saveCampaigns(campaigns, expected);
+        menu = BarrioShared.mergeMenu({ ...menu, campaigns, campaignRevision });
+        return campaignRevision;
+      }, firestoreId);
     };
     $("editSitePages").disabled = !menuLoaded;
     $("editSitePages").onclick = () => {
@@ -1993,6 +2002,7 @@ function showLogin(error = "") {
   window.BarrioSiteEditor.close();
   window.BarrioCatalogEditor.close();
   window.BarrioOrderSettings.close();
+  window.BarrioCampaignEditor.close();
   $("panel").classList.add("hide");
   $("login").classList.remove("hide");
   $("loginError").textContent = error;
@@ -2274,6 +2284,8 @@ function generalMenuFields(menu, catalogPublished, availability) {
   delete general.locations;
   delete general.deliveryPricing;
   delete general.deliveryRevision;
+  delete general.campaigns;
+  delete general.campaignRevision;
   if (catalogPublished) for (const key of catalogKeys) delete general[key];
   if (catalogPublished && availability) general[availability] = menu[availability];
   return general;
@@ -2281,6 +2293,9 @@ function generalMenuFields(menu, catalogPublished, availability) {
 
 function catalogConflict() {
   return Object.assign(new Error("La carta cambió."), { code: "catalog-conflict" });
+}
+function campaignConflict() {
+  return Object.assign(new Error("Los eventos cambiaron."), { code: "campaign-conflict" });
 }
 function orderSettingsConflict() {
   return Object.assign(new Error("Los ajustes cambiaron."), { code: "order-settings-conflict" });
@@ -2369,6 +2384,13 @@ function makeLocalTestStore() {
     },
     saveSitePages: async (changes) => {
       localStorage.setItem("barrio-ice-visual-menu", JSON.stringify({ ...readMenu(), ...changes }));
+    },
+    saveCampaigns: async (campaigns, expected) => {
+      const current = readMenu();
+      if ((current.campaignRevision || "") !== expected) throw campaignConflict();
+      const campaignRevision = firestoreId();
+      localStorage.setItem("barrio-ice-visual-menu", JSON.stringify({ ...current, campaigns, campaignRevision }));
+      return campaignRevision;
     },
     update: async (id, value) => {
       orders = orders.map((order) =>
@@ -2553,6 +2575,15 @@ async function initializeFirebase() {
     },
     saveSitePages: (changes) =>
       dbSdk.setDoc(dbSdk.doc(db, "tienda", "menu"), changes, { merge: true }),
+    saveCampaigns(campaigns, expected) {
+      const reference = dbSdk.doc(db, "tienda", "menu"), campaignRevision = firestoreId();
+      return dbSdk.runTransaction(db, async (tx) => {
+        const snapshot = await tx.get(reference);
+        if ((snapshot.data()?.campaignRevision || "") !== expected) throw campaignConflict();
+        tx.set(reference, { campaigns, campaignRevision }, { mergeFields: ["campaigns", "campaignRevision"] });
+        return campaignRevision;
+      });
+    },
     async readTables() {
       const snapshot = await dbSdk.getDoc(dbSdk.doc(db, "tienda", "mesas"));
       return snapshot.data() || {};
