@@ -52,6 +52,9 @@ app.nodes.useLocation.click();
 app.pending.at(-1).ok(position);
 app.events["barrio:repeat-order"]();
 assert.equal(app.api.mapUrl(), "", "Repeating an order must not reuse GPS");
+app.nodes.useLocation.click();
+app.pending.at(-1).ok({ coords: { latitude: 0.0000001, longitude: -0.0000001 } });
+assert.equal(app.api.mapUrl(), "https://www.google.com/maps?q=0.0000001,-0.0000001", "Maps links use decimal notation");
 for (const options of [{ secure: false }, { supported: false }]) {
   const unavailable = setup(options);
   unavailable.nodes.useLocation.click();

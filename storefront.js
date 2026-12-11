@@ -583,7 +583,10 @@ const BarrioShared = window.BarrioShared;
         $$(".size").forEach((b) => {
           let q = cart
             .filter(
-              (x) => x.k === "g:" + b.dataset.flavor + ":" + b.dataset.size,
+              (x) => x.k === "g:" + b.dataset.flavor + ":" + b.dataset.size ||
+                String(x.k).startsWith("g:" + b.dataset.flavor + ":" + b.dataset.size + ":") ||
+                (x.tipo === "granizado" && x.s === sizes[+b.dataset.size] &&
+                  x.sabores?.length === 1 && x.sabores[0] === b.dataset.flavor),
             )
             .reduce((a, x) => a + x.q, 0);
           b.classList.toggle("on", q > 0);
@@ -911,6 +914,7 @@ const BarrioShared = window.BarrioShared;
         addEventListener("hashchange", route);
       }
       async function boot() {
+        let catalogLoaded = false;
         setInterval(renderOrderHistory, 60000);
         document.documentElement.dataset.theme = "dark";
         restore();
@@ -918,13 +922,16 @@ const BarrioShared = window.BarrioShared;
         store = new Store();
         await store.init((data) => {
           if (store.loadError) {
+            $("heroStatus").textContent = "Carta no disponible";
+            $("shopStatus").textContent = "Reintenta cargar la carta";
             document.dispatchEvent(new Event("barrio:catalog-error"));
             return;
           }
+          catalogLoaded = true;
           menu = merge(data);
           render();
         });
-        window.BarrioDailyPricing.watchDay(render);
+        window.BarrioDailyPricing.watchDay(() => { if (catalogLoaded) render(); });
         route();
         let id = new URLSearchParams(location.search).get("pedido");
         if (id) showTracking(id);

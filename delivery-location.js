@@ -18,8 +18,9 @@
     actions.hidden = !coordinates;
   }
   function mapUrl() {
+    const decimal = value => value.toFixed(8).replace(/\.?0+$/, "");
     return coordinates && delivery.value === "domicilio"
-      ? "https://www.google.com/maps?q=" + coordinates.latitude + "," + coordinates.longitude
+      ? "https://www.google.com/maps?q=" + decimal(coordinates.latitude) + "," + decimal(coordinates.longitude)
       : "";
   }
   function reset() {

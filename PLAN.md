@@ -1,6 +1,8 @@
 # Plan priorizado de mejora de Barrio Ice
 
-Propuesta del 10 de diciembre de 2026, basada en [ANALISIS.md](ANALISIS.md). **Implementación pendiente de mostrar primero el análisis al usuario**, como solicita el encargo. La rama de trabajo es `analisis-ux-barrio-ice`, creada desde `origin/main` (`c8a747a`).
+Plan del 10 de diciembre de 2026, basado en [ANALISIS.md](ANALISIS.md). El usuario autorizó su implementación después de revisar el análisis. Los bloques se implementaron en `analisis-ux-barrio-ice`, creada desde `origin/main` (`c8a747a`). La validación y los límites están en [docs/VERIFICACION.md](docs/VERIFICACION.md).
+
+Estado: ubicación opcional y privada, carrito con acción persistente, búsqueda/filtros/recomendación, hero y vasos renovados, recursos optimizados y campañas configurables implementados. ES/EN permanece pospuesto por la prioridad definida abajo; las fotografías y datos pendientes no se inventaron. Las campañas adicionales empiezan vacías.
 
 ## Límites y decisiones
 

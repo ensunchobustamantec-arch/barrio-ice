@@ -37,7 +37,7 @@
       $("checkoutError").textContent = errors.join(" ");
       return;
     }
-    if (!store.ready) {
+    if (!store.ready || navigator.onLine === false) {
       $("checkoutError").textContent =
         "No hay conexión con la tienda. Revisa internet e inténtalo de nuevo.";
       return;

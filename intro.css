@@ -1,8 +1,8 @@
 .barrio-intro{display:none}
+.frozen-tone-light{stop-color:color-mix(in srgb,var(--flavor) 36%,white)}.frozen-tone-base{stop-color:var(--flavor)}.frozen-tone-dark{stop-color:color-mix(in srgb,var(--flavor) 65%,#07131d)}
 .frozen-photo{width:100%;height:100%;object-fit:contain;display:block}
 .barrio-entry>.entry-drink{position:relative;right:auto;bottom:auto;height:68px;flex-shrink:0}.barrio-entry>.entry-drink .frozen-cup{height:68px;width:54px}
-.flavor-showcase{display:none}.catalog-scene{min-width:0}.frozen-cup{transition:transform 300ms cubic-bezier(.23,1,.32,1)}
-@media(min-width:1280px) and (prefers-reduced-motion:no-preference){.catalog-scene{display:grid;grid-template-columns:180px minmax(0,1fr);gap:24px;align-items:start}.flavor-showcase{display:grid;position:sticky;top:110px;justify-items:center;gap:18px;text-align:center;padding:32px 8px;border:1px solid #5bc0eb33;border-radius:28px;background:radial-gradient(ellipse,color-mix(in srgb,var(--flavor,#5bc0eb),transparent 88%),transparent 72%)}.showcase-cup>.frozen-cup{width:140px;height:210px}.showcase-name{font-size:clamp(16px,1.5vw,22px);font-weight:750;overflow-wrap:anywhere}}
+.catalog-scene{min-width:0}.frozen-cup{transition:transform 300ms cubic-bezier(.23,1,.32,1)}
 @supports(animation-timeline:view()){ @media(prefers-reduced-motion:no-preference){.flavor .cup{animation:cup-expand linear both;animation-timeline:view();animation-range:entry 0% cover 45%}.hero-stage{animation:hero-depth linear both;animation-timeline:view();animation-range:exit 0% exit 100%}} }
 @keyframes cup-expand{from{transform:scale(.85) rotate(7deg)}to{transform:scale(1.05) rotate(0)}}
 @keyframes hero-depth{to{transform:translateY(60px);opacity:.35}}

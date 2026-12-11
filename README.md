@@ -11,6 +11,8 @@ Tienda estática de pedidos para Barrio Ice, Montería. Se publica desde Vercel 
 - `store-firebase.js`: inicializa Firebase y guarda pedidos; `storefront.js`: catálogo y carrito; `checkout.js`: valida el pedido; `hero-scene.js`, `motion.js` y `cart-motion.js`: animación y accesibilidad.
 - `admin/index.html`, `admin/admin.js`, `admin/admin.css`: panel privado; `admin/manifest.webmanifest` y `admin/sw.js`: su PWA independiente.
 - `manifest.webmanifest` y `sw.js`: PWA de la tienda. `scripts/stamp-version.mjs` pone automáticamente el SHA de Vercel en ambos service workers durante el build.
+- `delivery-location.js`: GPS opcional en memoria; `cart-actions.js`: quitar/vaciar y teclado móvil; `catalog-tools.js`: búsqueda, filtros y recomendación. El esquema guardado en Firebase se conserva.
+- `storefront-upgrade.css` y `product-motion.js`: composición y efectos de producto. `shared/campaigns.js` y `campaigns.js`: contenido comercial sin duplicar precios/promos. Ver [contenido editable](docs/CONTENIDO.md) y [validación](docs/VERIFICACION.md).
 
 ## Uso e instalación
 

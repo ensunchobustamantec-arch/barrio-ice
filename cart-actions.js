@@ -29,6 +29,8 @@
     (next[Math.min(Math.max(index, 0), next.length - 1)] || document.getElementById("close")).focus();
   });
   document.addEventListener("barrio:draw", () => {
+    document.getElementById("fab").hidden = !cart.length;
+    document.documentElement.classList.toggle("has-cart", cart.length > 0);
     document.getElementById("clearCart").hidden = !cart.length;
     document.getElementById("deliveryTotalNote").hidden = document.getElementById("delivery").value !== "domicilio";
   });
