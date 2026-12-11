@@ -21,7 +21,8 @@ for (const file of ["sw.js", "admin/sw.js"]) {
 const changed = ["storefront.js", "checkout.js", "motion.js", "cart-motion.js", "hero-scene.js", "frozen-ui.js", "delivery-location.js", "cart-actions.js", "catalog-tools.js", "product-motion.js", "campaigns.js", "shared/campaigns.js", "store-firebase.js", "intro.js", "sw.js", "admin/sw.js", "shared/site-pages.js", "site-navigation.js", "admin/site-settings.js", "shared/catalog.js", "storefront-catalog.js", "admin/catalog-editor.js", "api/catalog-order.js"];
 for (const file of changed) new vm.Script(fs.readFileSync(path.join(root, file), "utf8"), { filename: file });
 for (const file of ["order-mode.js", "shared/order-channels.js", "admin/admin.js", "admin/order-settings.js", "admin/campaign-editor.js",
-  "admin/table-qr.js", "admin/kitchen.js", "server/firestore-rest.js", "server/table-orders.js"]) {
+  "admin/table-qr.js", "admin/kitchen.js", "server/firestore-rest.js", "server/table-orders.js",
+  "brand-phrases.js", "shared/brand-phrases.js", "admin/brand-phrase-editor.js"]) {
   new vm.Script(fs.readFileSync(path.join(root, file), "utf8"), { filename: file });
 }
 for (const file of ["index.html", "admin/index.html"]) {

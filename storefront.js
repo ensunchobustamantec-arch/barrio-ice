@@ -355,6 +355,7 @@ const BarrioShared = window.BarrioShared;
       function draw() {
         let r = totals(),
           num = cart.reduce((a, x) => a + x.q, 0);
+        $("cartEmptyPhrase").hidden = cart.length > 0;
         $$(".count").forEach((x) => (x.textContent = num));
         $("fabTotal").textContent = fmt(r.total);
         $("lines").innerHTML = cart.length
@@ -378,7 +379,7 @@ const BarrioShared = window.BarrioShared;
                   '" data-d="1">+</button></div></div>',
               )
               .join("")
-          : '<p class="notice">El pedido está más vacío que la nevera un domingo.</p>';
+          : '<p class="notice">Tu pedido está vacío.</p>';
         if (r.giftLines.length) {
           $("lines").insertAdjacentHTML("beforeend", r.giftLines.map((line) =>
             '<div class="cart-line"><div><b>Granizado de ' + esc(line.sabores.join(" / ")) +
@@ -661,22 +662,34 @@ const BarrioShared = window.BarrioShared;
         $("steps").replaceChildren();
         $("trackingMeta").textContent = "";
         $("trackingCopy").textContent = "Buscando tu pedido…";
+        $("trackingPhrase").hidden = true;
+        $("trackingLoadingPhrase").hidden = false;
+        document.dispatchEvent(new Event("barrio:phrase-loading"));
         document.dispatchEvent(new Event("barrio:tracking-mode"));
         if (!store.ready) {
+          $("trackingLoadingPhrase").hidden = true;
           $("trackingCopy").textContent =
             "No pudimos conectarnos al seguimiento. Conserva tu WhatsApp para novedades.";
           return;
         }
+        let confirmed = false;
         stopTracking = store.watchTracking(
           id,
           (o) => {
+            $("trackingLoadingPhrase").hidden = true;
             if (!o) {
+              $("trackingPhrase").hidden = true;
               $("trackingCopy").textContent =
                 "No encontramos ese pedido. Si lo hiciste antes de esta actualización, escríbenos por WhatsApp.";
               return;
             }
             const rawState = o.status || o.estado || "Nuevo";
             const state = rawState === "Recibido" ? "Nuevo" : rawState;
+            $("trackingPhrase").hidden = state !== "Nuevo";
+            if (state === "Nuevo" && !confirmed) {
+              confirmed = true;
+              document.dispatchEvent(new Event("barrio:phrase-confirmation"));
+            }
             const type = Channels.orderDestination({ canal: o.tipo, mesa: o.mesa });
             $("trackingTableHint").hidden = o.tipo !== "local_qr";
             $("trackingCopy").textContent =
@@ -706,6 +719,8 @@ const BarrioShared = window.BarrioShared;
               : "";
           },
           () => {
+            $("trackingLoadingPhrase").hidden = true;
+            $("trackingPhrase").hidden = true;
             $("trackingCopy").textContent =
               "No pudimos actualizar el estado. Revisa tu conexión.";
           },

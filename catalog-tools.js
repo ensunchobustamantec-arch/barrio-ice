@@ -48,6 +48,7 @@
     surprise.disabled = !visible.some(product => product.available);
     result.classList.remove("loading-result");
     result.textContent = visible.length ? visible.length + (visible.length === 1 ? " producto en la carta de hoy" : " productos en la carta de hoy") : "No encontramos productos. Prueba otro nombre o categoría.";
+    document.getElementById("catalogEmptyPhrase").hidden = visible.length > 0;
     document.getElementById("catalogo").classList.toggle("catalog-empty", !visible.length);
     return visible;
   }
@@ -125,6 +126,7 @@
   document.addEventListener("barrio:render", refresh);
   document.addEventListener("barrio:catalog-error", () => {
     error.hidden = false;
+    document.getElementById("catalogEmptyPhrase").hidden = true;
     if (!loaded) {
       result.textContent = "La carta no está disponible por el momento.";
       result.classList.remove("loading-result");

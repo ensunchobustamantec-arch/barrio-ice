@@ -986,6 +986,19 @@ small {
 .site-location-row legend { padding: 0 .4rem; color: var(--bi-frost); }
 .site-location-actions { flex-wrap: wrap; justify-content: space-between; margin-top: var(--bi-space-2); }
 .site-location-actions button, #addSiteLocation { min-height: 44px; }
+.brand-phrase-editor[open] { display: flex; flex-direction: column; }
+.brand-phrase-editor .site-editor-bar { flex-shrink: 0; }
+.brand-phrase-editor [hidden] { display: none; }
+.phrase-editor-tools { display: flex; flex-wrap: wrap; gap: var(--bi-space-1); align-items: end; margin-block-end: var(--bi-space-2); }
+.phrase-editor-tools .field { flex: 1 1 11rem; margin: 0; }
+.phrase-editor-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: var(--bi-space-1); }
+.phrase-editor-row .field { grid-column: 1 / -1; min-width: 0; }
+.phrase-editor-row select { min-width: 0; }
+.brand-phrase-editor button { min-height: 44px; }
+@media (min-width: 640px) {
+  .phrase-editor-row { grid-template-columns: minmax(0, 1fr) minmax(8.5rem, .55fr) auto auto; }
+  .phrase-editor-row .field { grid-column: auto; }
+}
 .campaign-editor[open] { display: flex; flex-direction: column; }
 .campaign-editor .site-editor-bar { flex-shrink: 0; }
 .campaign-editor [hidden] { display: none; }

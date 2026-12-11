@@ -1281,7 +1281,7 @@ function beep() {
       esc(menu.promoBanner || "") +
       '</textarea></div><div class="field"><label>Mensaje de tienda cerrada</label><textarea id="closedSetting" maxlength="180">' +
       esc(menu.closedMessage || "") +
-      '</textarea></div><div class="save"><button class="primary" id="saveSettingsV4">Guardar ajustes</button><span id="settingsSaved" class="saved"></span></div></article><article class="card"><h2>Eventos y promos temporales</h2><p>Programa publicaciones para Eventos y el inicio de la tienda.</p><button id="editCampaigns" class="primary" type="button">Editar eventos y promos</button></article>' + featureCard + '<article class="card"><h2>Mantenimiento</h2><p>Completa el seguimiento público de pedidos de los últimos 7 días que no tengan documento.</p><div class="admin-actions"><button class="secondary" id="repairTrackingV4">Reparar seguimiento de pedidos recientes</button><span id="trackingRepairResult" class="saved" role="status"></span></div></article><article class="card diagnostics" id="diagnosticsCard"><h2>Diagnóstico</h2><p>Estado actual del menú y la conexión.</p><ul class="diagnostic-list">' +
+      '</textarea></div><div class="save"><button class="primary" id="saveSettingsV4">Guardar ajustes</button><span id="settingsSaved" class="saved"></span></div></article><article class="card"><h2>Eventos y promos temporales</h2><p>Programa publicaciones para Eventos y el inicio de la tienda.</p><button id="editCampaigns" class="primary" type="button">Editar eventos y promos</button></article><article class="card"><h2>Frases del barrio</h2><p>Elige los textos que rotan en la tienda y dónde aparecen.</p><button id="editBrandPhrases" class="primary" type="button">Editar frases</button></article>' + featureCard + '<article class="card"><h2>Mantenimiento</h2><p>Completa el seguimiento público de pedidos de los últimos 7 días que no tengan documento.</p><div class="admin-actions"><button class="secondary" id="repairTrackingV4">Reparar seguimiento de pedidos recientes</button><span id="trackingRepairResult" class="saved" role="status"></span></div></article><article class="card diagnostics" id="diagnosticsCard"><h2>Diagnóstico</h2><p>Estado actual del menú y la conexión.</p><ul class="diagnostic-list">' +
       diagnosticsMarkup() +
       "</ul></article></div>";
     showPanelVersion();
@@ -1305,6 +1305,15 @@ function beep() {
         const campaignRevision = await store.saveCampaigns(campaigns, expected);
         menu = BarrioShared.mergeMenu({ ...menu, campaigns, campaignRevision });
         return campaignRevision;
+      }, firestoreId);
+    };
+    $("editBrandPhrases").disabled = !menuLoaded;
+    $("editBrandPhrases").onclick = () => {
+      if (session.role !== "owner") return;
+      window.BarrioPhraseEditor.open(menu, async (brandPhrases, expected) => {
+        const brandPhrasesRevision = await store.saveBrandPhrases(brandPhrases, expected);
+        menu = BarrioShared.mergeMenu({ ...menu, brandPhrases, brandPhrasesRevision });
+        return brandPhrasesRevision;
       }, firestoreId);
     };
     $("editSitePages").disabled = !menuLoaded;
@@ -2003,6 +2012,7 @@ function showLogin(error = "") {
   window.BarrioCatalogEditor.close();
   window.BarrioOrderSettings.close();
   window.BarrioCampaignEditor.close();
+  window.BarrioPhraseEditor.close();
   $("panel").classList.add("hide");
   $("login").classList.remove("hide");
   $("loginError").textContent = error;
@@ -2286,6 +2296,8 @@ function generalMenuFields(menu, catalogPublished, availability) {
   delete general.deliveryRevision;
   delete general.campaigns;
   delete general.campaignRevision;
+  delete general.brandPhrases;
+  delete general.brandPhrasesRevision;
   if (catalogPublished) for (const key of catalogKeys) delete general[key];
   if (catalogPublished && availability) general[availability] = menu[availability];
   return general;
@@ -2296,6 +2308,9 @@ function catalogConflict() {
 }
 function campaignConflict() {
   return Object.assign(new Error("Los eventos cambiaron."), { code: "campaign-conflict" });
+}
+function phrasesConflict() {
+  return Object.assign(new Error("Las frases cambiaron."), { code: "phrases-conflict" });
 }
 function orderSettingsConflict() {
   return Object.assign(new Error("Los ajustes cambiaron."), { code: "order-settings-conflict" });
@@ -2391,6 +2406,13 @@ function makeLocalTestStore() {
       const campaignRevision = firestoreId();
       localStorage.setItem("barrio-ice-visual-menu", JSON.stringify({ ...current, campaigns, campaignRevision }));
       return campaignRevision;
+    },
+    saveBrandPhrases: async (brandPhrases, expected) => {
+      const current = readMenu();
+      if ((current.brandPhrasesRevision || "") !== expected) throw phrasesConflict();
+      const brandPhrasesRevision = firestoreId();
+      localStorage.setItem("barrio-ice-visual-menu", JSON.stringify({ ...current, brandPhrases, brandPhrasesRevision }));
+      return brandPhrasesRevision;
     },
     update: async (id, value) => {
       orders = orders.map((order) =>
@@ -2582,6 +2604,15 @@ async function initializeFirebase() {
         if ((snapshot.data()?.campaignRevision || "") !== expected) throw campaignConflict();
         tx.set(reference, { campaigns, campaignRevision }, { mergeFields: ["campaigns", "campaignRevision"] });
         return campaignRevision;
+      });
+    },
+    saveBrandPhrases(brandPhrases, expected) {
+      const reference = dbSdk.doc(db, "tienda", "menu"), brandPhrasesRevision = firestoreId();
+      return dbSdk.runTransaction(db, async (tx) => {
+        const snapshot = await tx.get(reference);
+        if ((snapshot.data()?.brandPhrasesRevision || "") !== expected) throw phrasesConflict();
+        tx.set(reference, { brandPhrases, brandPhrasesRevision }, { mergeFields: ["brandPhrases", "brandPhrasesRevision"] });
+        return brandPhrasesRevision;
       });
     },
     async readTables() {

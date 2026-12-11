@@ -58,6 +58,7 @@
     $("send").dataset.saving = "1";
     $("send").disabled = true;
     $("send").textContent = "Guardando tu pedido…";
+    document.dispatchEvent(new Event("barrio:phrase-loading"));
     const promo = result.plan;
     const items = result.lines.map((line) => ({
       n: clean(line.n || "Producto", 80),
