@@ -13,12 +13,9 @@
   const id = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random())
     .replace(/-/g, "");
 
-  function todayFlavors(menu, day) {
-    const sold = new Set(menu.agotados?.[day] || []);
-    return (menu.dias?.[day] || []).map((name) => menu.cat.find((flavor) => flavor.n === name))
-      .filter((flavor) => flavor && flavor.active !== false)
-      .map((flavor) => Object.assign({}, flavor, { sold: sold.has(flavor.n) }));
-  }
+  const catalog = root.BarrioCatalog;
+  const pricingOptions = () => ({ promo: state.promo ? undefined : "ninguna" });
+  function productOptions(entry, ctx, day) { return catalog.presentations(entry.item, entry.group, ctx.menu, day, pricingOptions()); }
   function displayName(item) {
     const flavors = Array.isArray(item.sabores) ? item.sabores : [];
     return flavors.length ? "Granizado de " + flavors.join(" / ") + (item.secondFlavor ? " · 2x1: " + flavors[0] + " + " + item.secondFlavor : "") : item.n;
@@ -32,7 +29,7 @@
   function addItem(item) {
     const same = state.cart.find((line) => line.n === item.n && line.s === item.s &&
       JSON.stringify(line.sabores || []) === JSON.stringify(item.sabores || []) &&
-      line.secondFlavor === item.secondFlavor);
+      line.secondFlavor === item.secondFlavor && line.presentationId === item.presentationId && line.productId === item.productId);
     if (same) same.q += 1;
     else state.cart.push(item);
   }
@@ -42,17 +39,31 @@
   function render(ctx) {
     const target = document.getElementById("adminView");
     if (!target || !ctx.menu || !ctx.user) return;
-    const day = root.BarrioDailyPricing.dayIndex(), sizes = root.BarrioDailyPricing.getSizes(ctx.menu);
+    const day = root.BarrioDailyPricing.dayIndex();
     const plan = ctx.pricing.planForDay(undefined, ctx.menu), today = root.BarrioDailyPricing.dateKey();
     const pricingKey = JSON.stringify([today, plan.promo, plan.prices]);
     if (!state.cart.length || state.dayKey !== today || state.activePromo !== plan.active) state.promo = plan.active;
     if (state.pricingKey && state.pricingKey !== pricingKey && state.cart.length) state.notice = "✓ Actualizamos los precios y la promo de esta venta.";
     state.dayKey = today; state.pricingKey = pricingKey; state.activePromo = plan.active;
+    const entries = catalog.products(ctx.menu);
+    const next = state.cart.map((line) => catalog.resolve(line, entries, ctx.menu, day, pricingOptions())).filter(Boolean);
+    if (next.length < state.cart.length) state.notice = "Quitamos los productos que ya no están disponibles.";
+    state.cart = next;
     const result = current(ctx);
-    const flavors = todayFlavors(ctx.menu, day);
-    const selected = flavors.find((flavor) => flavor.n === state.selected);
-    const halfOptions = flavors.filter((flavor) => !flavor.sold && flavor.n !== state.selected);
+    const flavors = entries.filter((entry) => entry.group === "cat" && entry.visible &&
+      (ctx.menu.dias?.[day] || []).includes(entry.item.n)).map((entry) => ({
+        ...entry.item, color: entry.color, adult: entry.adult, sold: !catalog.available(entry, ctx.menu, day),
+      }));
+    const selected = flavors.find((flavor) => flavor.n === state.selected && !flavor.sold);
+    const selectedEntry = selected && entries.find((entry) => entry.group === "cat" && entry.item.n === selected.n);
+    const sizes = selectedEntry ? productOptions(selectedEntry, ctx, day).filter((item) => item.active) : [];
     const promoGiftOptions = flavors.filter((flavor) => !flavor.sold);
+    const halfOptions = promoGiftOptions.filter((flavor) => flavor.n !== state.selected);
+    const extra = entries.filter((entry) => entry.group !== "cat" && catalog.available(entry, ctx.menu, day))
+      .flatMap((entry) => productOptions(entry, ctx, day).filter((variant) => variant.active).map((variant) =>
+        '<button data-pos-item="' + entry.group + ':' + entry.index + '" data-pos-variant="' + ctx.esc(variant.id) +
+        '" type="button">' + ctx.esc(entry.item.n) + (variant.label ? " · " + ctx.esc(variant.label) : "") +
+        " <b>" + money(variant.price, ctx) + "</b>" + (entry.adult ? " <em>+18</em>" : "") + "</button>")).join("");
     const hasAlcohol = result.lines.some((item) => item.adulto === true);
     const validSales = state.sales.filter((sale) => !sale.anulada && sale.fecha === ctx.dateKey());
     const cashExpected = validSales.filter((sale) => sale.metodoPago === "Efectivo")
@@ -73,13 +84,13 @@
         <div class="pos-layout">
           <div class="pos-products">
             <section class="card"><div class="section-head"><h3>Sabores de hoy</h3><small>${plan.active ? "2x1 disponible" : "Precio normal"}</small></div>
-              <div class="pos-flavors">${flavors.map((flavor) => `<button class="pos-flavor ${state.selected === flavor.n ? "selected" : ""}" data-pos-flavor="${ctx.esc(flavor.n)}" ${flavor.sold ? "disabled" : ""} style="--flavor:${ctx.esc(/^#[0-9a-f]{6}$/i.test(flavor.c || "") ? flavor.c : "#5bc0eb")}">
+              <div class="pos-flavors">${flavors.map((flavor) => `<button class="pos-flavor ${state.selected === flavor.n ? "selected" : ""}" data-pos-flavor="${ctx.esc(flavor.n)}" ${flavor.sold ? "disabled" : ""} style="--flavor:${flavor.color}">
                 <span class="pos-swatch" aria-hidden="true"></span><span>${ctx.esc(flavor.n)}</span>${flavor.adulto || flavor.l ? "<em>+18</em>" : ""}${flavor.sold ? "<small>Agotado</small>" : ""}</button>`).join("") || "<p class=\"muted\">No hay sabores disponibles hoy.</p>"}</div>
-              ${selected ? `<div class="pos-picker"><strong>${ctx.esc(selected.n)}</strong><div class="pos-size-row">${sizes.map((size, index) => `<button data-pos-size="${ctx.esc(size)}" type="button">${ctx.esc(size)}<small>${money(result.plan.prices[index], ctx)}</small></button>`).join("")}</div>
+              ${selected ? `<div class="pos-picker"><strong>${ctx.esc(selected.n)}</strong><div class="pos-size-row">${sizes.map((size) => `<button data-pos-size="${ctx.esc(size.label)}" data-pos-variant="${ctx.esc(size.id)}" type="button">${ctx.esc(size.label)}<small>${money(size.price, ctx)}</small></button>`).join("")}</div>
                 ${result.plan.active && ctx.menu.funcionesNuevas?.saboresDistintos2x1 !== false && promoGiftOptions.length ? `<label class="pos-half">Sabor del regalo · 2x1 <select id="posPromoGift">${promoGiftOptions.map((flavor) => `<option value="${ctx.esc(flavor.n)}" ${flavor.n === selected.n ? "selected" : ""}>${flavor.n === selected.n ? "Mismo sabor · " : "Otro sabor · "}${ctx.esc(flavor.n)}${flavor.l || flavor.adulto ? " (+18)" : ""}</option>`).join("")}</select></label>` : ctx.menu.mitadMitad !== false && halfOptions.length ? `<label class="pos-half">Mitad y mitad <select id="posHalf"><option value="">Elige el segundo sabor</option>${halfOptions.map((flavor) => `<option value="${ctx.esc(flavor.n)}">${ctx.esc(flavor.n)}</option>`).join("")}</select></label>` : ""}</div>` : ""}
             </section>
              <footer class="pos-checkout"><label>Método de pago <select id="posPayment">${["Efectivo", "Nequi", "Llaves Bre-B", "Bancolombia", "Otro"].map((method) => `<option ${state.payment === method ? "selected" : ""}>${ctx.esc(method)}</option>`).join("")}</select></label><button class="primary" data-pos-save type="button" ${!state.cart.length || state.saving ? "disabled" : ""}>${state.saving ? "Registrando…" : "Registrar compra · " + money(Math.max(0, result.total - state.adjustment), ctx)}</button></footer>
-             <section class="card pos-secondary"><h3>Bebidas y combos</h3><div class="pos-secondary-grid">${(ctx.menu.bebidas || []).filter((item) => item.active !== false).map((item) => `<button data-pos-drink="${ctx.esc(item.n)}" type="button">${ctx.esc(item.n)} <b>${money(item.p, ctx)}</b>${item.adulto ? " <em>+18</em>" : ""}</button>`).join("")}${(ctx.menu.combos || []).filter((item) => item.active !== false).map((item) => `<button data-pos-combo="${ctx.esc(item.n)}" type="button">${ctx.esc(item.n)} <b>${money(item.p, ctx)}</b></button>`).join("")}</div></section>
+             <section class="card pos-secondary"><h3>Bebidas y combos</h3><div class="pos-secondary-grid">${extra}</div></section>
           </div>
           <aside class="card pos-cart"><div class="section-head"><h3>Venta actual</h3>${state.cart.length ? "<button class=\"text-button\" data-pos-clear type=\"button\">Vaciar</button>" : ""}</div>
             <div class="pos-lines">${result.lines.map((item, index) => item.regalo ? `<p class="pos-gift">Regalo: ${ctx.esc(displayName(item))} · ${item.s}</p>` : `<div class="pos-line"><span>${ctx.esc(displayName(item))}<small>${ctx.esc(item.s || "")}</small></span><div><button data-pos-minus="${index}" aria-label="Quitar uno">−</button><b>${item.q}</b><button data-pos-plus="${index}" aria-label="Agregar uno">+</button></div><strong>${money((item.p || 0) * item.q, ctx)}</strong></div>`).join("") || "<p class=\"muted\">Toca un sabor para empezar la venta.</p>"}</div>
@@ -100,24 +111,27 @@
       const button = event.target.closest("button");
       if (!button) return;
       if (button.dataset.posFlavor !== undefined) { state.selected = button.dataset.posFlavor; return render(ctx); }
-      if (button.dataset.posSize) {
+      if (button.dataset.posVariant) {
         const day = root.BarrioDailyPricing.dayIndex();
-        const flavor = todayFlavors(ctx.menu, day).find((item) => item.n === state.selected);
-        const index = root.BarrioDailyPricing.getSizes(ctx.menu).indexOf(button.dataset.posSize);
-        const other = document.getElementById("posHalf")?.value;
-        const promoGift = document.getElementById("posPromoGift")?.value;
-        const second = other && todayFlavors(ctx.menu, day).find((item) => item.n === other);
-        if (!flavor) return;
-        const promoSecond = promoGift && promoGift !== flavor.n ? promoGift : "";
-        const promoSecondItem = promoGift && todayFlavors(ctx.menu, day).find((item) => item.n === promoGift && !item.sold);
-        if (promoGift && !promoSecondItem) return;
-        const item = promoGift ? { n: "Granizado", s: button.dataset.posSize, sabores: [flavor.n], giftFlavor: promoGift, p: current(ctx).plan.prices[index], q: 1, g: true, tipo: "granizado", adulto: !!(flavor.adulto || flavor.l || promoSecondItem?.adulto || promoSecondItem?.l), secondFlavor: promoSecond } : { n: "Granizado", s: button.dataset.posSize, sabores: second ? [flavor.n, second.n] : [flavor.n], p: current(ctx).plan.prices[index], q: 1, g: true, tipo: "granizado", adulto: !!(flavor.adulto || flavor.l || second?.adulto || second?.l) };
-        if (!item.secondFlavor) delete item.secondFlavor;
-        addItem(item);
-        state.selected = ""; return render(ctx);
+        const entries = catalog.products(ctx.menu);
+        const [group, idx] = (button.dataset.posItem || "").split(":");
+        const entry = group ? entries.find((item) => item.group === group && item.index === +idx)
+          : entries.find((item) => item.group === "cat" && item.item.n === state.selected);
+        if (!entry || !catalog.available(entry, ctx.menu, day)) return;
+        const variant = productOptions(entry, ctx, day).find((item) => item.active && item.id === button.dataset.posVariant);
+        if (!variant) return;
+        const secondName = document.getElementById("posHalf")?.value, giftName = document.getElementById("posPromoGift")?.value;
+        const matching = entry.group === "cat" ? catalog.choices(entries, variant, ctx.menu, day, pricingOptions()) : [];
+        const second = matching.find((item) => item !== entry && item.item.n === secondName);
+        const gift = matching.find((item) => item.item.n === giftName);
+        if (entry.group === "cat" && (secondName && !second || giftName && !gift)) {
+          state.notice = "El segundo sabor no tiene esa presentación al mismo precio.";
+          return render(ctx);
+        }
+        addItem(catalog.line(entry, variant, { second, gift }));
+        state.selected = "";
+        return render(ctx);
       }
-      if (button.dataset.posDrink) { const item = (ctx.menu.bebidas || []).find((line) => line.n === button.dataset.posDrink); if (item) addItem({ n: item.n, p: Number(item.p) || 0, q: 1, adulto: !!item.adulto }); return render(ctx); }
-      if (button.dataset.posCombo) { const item = (ctx.menu.combos || []).find((line) => line.n === button.dataset.posCombo); if (item) addItem({ n: item.n, p: Number(item.p) || 0, q: 1, adulto: !!item.adulto }); return render(ctx); }
       if (button.dataset.posMinus !== undefined) { removeOne(+button.dataset.posMinus); return render(ctx); }
       if (button.dataset.posPlus !== undefined) { const item = state.cart[+button.dataset.posPlus]; if (item) item.q += 1; return render(ctx); }
       if (button.hasAttribute("data-pos-clear")) { state.cart = []; state.adjustment = 0; state.adjustmentReason = ""; return render(ctx); }
