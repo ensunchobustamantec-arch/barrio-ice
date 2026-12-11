@@ -89,7 +89,10 @@ async function placeTableOrder({ db, account, req, ref, attempt, confirm, respon
         };
         const kitchen = {
           estado: "Nuevo", fecha: order.fecha, mesa, nombre: clean(order.cliente.nombre.split(/\s+/)[0], 20),
-          items: order.items.map(({ n, s, q, sabores, regalo, adulto }) => ({ n, s, q, sabores, regalo, adulto })),
+          items: order.items.map(({ n, s, q, sabores, regalo, adulto, tipo, productId, presentationId, secondProductId }) => ({
+            n, s, q, sabores, regalo, adulto, tipo, ...(productId ? { productId } : {}),
+            ...(presentationId ? { presentationId } : {}), ...(secondProductId ? { secondProductId } : {}),
+          })),
           pago: order.pago, total: order.total,
         };
         const committed = await db.request(":commit", { transaction: tx, writes: [

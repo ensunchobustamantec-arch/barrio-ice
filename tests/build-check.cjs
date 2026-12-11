@@ -22,7 +22,7 @@ const changed = ["storefront.js", "checkout.js", "motion.js", "cart-motion.js", 
 for (const file of changed) new vm.Script(fs.readFileSync(path.join(root, file), "utf8"), { filename: file });
 for (const file of ["order-mode.js", "shared/order-channels.js", "admin/admin.js", "admin/order-settings.js", "admin/campaign-editor.js",
   "admin/table-qr.js", "admin/kitchen.js", "server/firestore-rest.js", "server/table-orders.js",
-  "brand-phrases.js", "shared/brand-phrases.js", "admin/brand-phrase-editor.js"]) {
+  "brand-phrases.js", "shared/brand-phrases.js", "admin/brand-phrase-editor.js", "admin/accounting-core.js", "admin/accounting.js"]) {
   new vm.Script(fs.readFileSync(path.join(root, file), "utf8"), { filename: file });
 }
 for (const file of ["index.html", "admin/index.html"]) {

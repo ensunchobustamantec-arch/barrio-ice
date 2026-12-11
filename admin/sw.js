@@ -28,6 +28,8 @@ const SHELL = [
   "/admin/catalog-editor.js",
   "/admin/pos.js",
   "/admin/stats-core.js",
+  "/admin/accounting-core.js",
+  "/admin/accounting.js",
   "/admin/xlsx-export.js",
   "/admin/manifest.webmanifest",
   "/pricing.js",
