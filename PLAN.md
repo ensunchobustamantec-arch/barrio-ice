@@ -65,7 +65,7 @@ Generar filtros desde granizados, combos y bebidas realmente disponibles. Reutil
 
 ## 4. Impacto visual con identidad propia
 
-Priorizar composición sobre nuevos efectos: hero móvil más compacto con CTA y parte del producto visibles antes; escritorio con columnas separadas y sin huecos innecesarios. Conservar Saira Stencil One/Inter y las variables actuales de marca. No modificar el logo oficial ni imitar la estética rosa de la referencia.
+El hero conserva su composición anterior con el logo oficial grande, flotación, brillos, órbitas e hielo; no se añaden vasos debajo ni se sustituye su imagen. Mantener las columnas separadas en escritorio y la composición original en móvil. Las mejoras visuales se aplican al catálogo y al carrito, con Saira Stencil One/Inter y las variables actuales de marca.
 
 Dar mayor presencia al vaso configurable, precio y nombre en tarjetas. Ajustar la pieza destacada lateral para que no reduzca innecesariamente el espacio de compra. Unificar radios, espaciado, superficies y foco mediante tokens existentes; mejorar el contraste del indicador «En tu pedido». Dos columnas móviles se adoptarán solo si tamaños, nombres y botones siguen siendo legibles y cómodos; no imponerlas por copiar la referencia.
 
@@ -73,7 +73,7 @@ Usar las ilustraciones actuales como respaldo. Si se habilita foto opcional por 
 
 Mantener entradas, feedback al agregar y apertura de carrito. Afinar solo lo que ayude a orientar la acción, con transform/opacity, hover condicionado y versión estática con movimiento reducido. No repetir entradas al actualizar Firebase ni dejar productos invisibles si falla el observador.
 
-**Aceptación:** capturas antes/después en los mismos viewports del análisis; sin solapamientos ni scroll horizontal; CTA accesible pronto; marca reconocible; precio, +18 y estados legibles.
+**Aceptación:** capturas antes/después en los mismos viewports del análisis; logo original grande y animado, sin vasos decorativos, solapamientos ni scroll horizontal; marca reconocible; precio, +18 y estados legibles.
 
 ## 5. Imágenes, carga y PWA
 

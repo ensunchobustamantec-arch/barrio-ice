@@ -38,7 +38,7 @@ Las coordenadas se comprobaron ausentes del objeto persistido y de `localStorage
 - Isotipo: antes 87.976 bytes; variantes de 96/192/320 px: 7.274 / 18.694 / 39.404 bytes. Se seleccionan según tamaño y densidad.
 - Logo del hero: se restaura el original de 625 × 970 y 270.974 bytes, sin alterar sus colores, imagen ni proporción. La versión ligera de la intro conserva 94.932 bytes.
 - La precarga incluye ahora el logo original del hero además de la variante de intro y el isotipo básico. El ahorro anterior del 73 % para la pareja de recursos deja de aplicar al restablecer el logo original.
-- La regresión registró 407.301 bytes de transferencia inicial sin fuentes externas/Firebase, con sus datos de prueba. No es una medición controlada de producción ni LCP.
+- La iteración anterior al restablecimiento del logo registró 407.301 bytes de transferencia inicial sin fuentes externas/Firebase, con sus datos de prueba. Esa cifra no describe el peso posterior de restaurar el recurso original y no es una medición de LCP.
 
 ## Pendiente externo
 
