@@ -621,13 +621,12 @@ const BarrioShared = window.BarrioShared;
         g.style.left = b.left + "px";
         g.style.top = b.top + "px";
         document.body.append(g);
-        requestAnimationFrame(() => {
-          g.style.left = t.left + t.width / 2 + "px";
-          g.style.top = t.top + "px";
-          g.style.transform = "scale(.2) rotate(340deg)";
-          g.style.opacity = 0;
-        });
-        setTimeout(() => g.remove(), 700);
+        const animation = g.animate([
+          { transform: "translate3d(0,0,0) scale(.95)", opacity: 1 },
+          { transform: `translate3d(${(t.left - b.left) * .45}px,${Math.min(-65, (t.top - b.top) * .5)}px,0) scale(1.1) rotate(60deg)`, opacity: 1, offset: .4 },
+          { transform: `translate3d(${t.left + t.width / 2 - b.left}px,${t.top - b.top}px,0) scale(.35) rotate(180deg)`, opacity: 0 },
+        ], { duration: 520, easing: "cubic-bezier(0.23, 1, 0.32, 1)" });
+        animation.finished.then(() => g.remove(), () => g.remove());
       }
       function change(k, d) {
         let x = cart.find((x) => x.k === k);

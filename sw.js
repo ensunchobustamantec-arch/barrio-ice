@@ -46,6 +46,7 @@ const SHELL = [
   "/cart-motion.js",
   "/cart-actions.js",
   "/catalog-tools.js",
+  "/product-motion.js",
   "/assets/brand/icon-192.png",
   "/assets/brand/icon-512.png",
 ];
