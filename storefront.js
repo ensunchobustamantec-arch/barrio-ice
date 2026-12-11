@@ -8,6 +8,7 @@ const BarrioShared = window.BarrioShared;
         esc,
         clean,
         fmt,
+        catalogColor,
       } = BarrioShared;
       const $ = (x) => document.getElementById(x),
         $$ = (x) => [...document.querySelectorAll(x)],
@@ -40,6 +41,8 @@ const BarrioShared = window.BarrioShared;
         return BarrioShared.mergeMenu(data);
       }
       let menu = merge(), cart = [], store, pendingPromo = null, pricingKey = null;
+      const selectionMark = '<span class="selection-glow" aria-hidden="true"></span>' +
+        '<span class="selection-badge"><i aria-hidden="true">✓</i> En tu pedido <b></b></span>';
       function plan(d) {
         const result = BarrioIcePricing.planForDay(d, menu);
         return {
@@ -252,7 +255,7 @@ const BarrioShared = window.BarrioShared;
                   '<article class="flavor ' +
                   (off ? "sold" : "") +
                   '" style="--flavor:' +
-                  esc(f.c) +
+                  catalogColor(menu, "cat", f) +
                   '">' +
                   tag +
                   '<span class="cup"><i class="straw"></i><i class="rim"></i>' +
@@ -279,7 +282,7 @@ const BarrioShared = window.BarrioShared;
                         "</span></button>",
                     )
                     .join("") +
-                  "</div></article>"
+                  "</div>" + selectionMark + "</article>"
                 );
               })
               .join("")
@@ -297,7 +300,7 @@ const BarrioShared = window.BarrioShared;
         $("drinks").innerHTML = menu.bebidas
           .map(
             (b, i) =>
-              '<article class="drink"><i class="drink-icon">' +
+              '<article class="drink" style="--flavor:' + catalogColor(menu, "bebidas", b) + '"><i class="drink-icon">' +
               esc(b.icon || String.fromCodePoint(0x1f9ca)) +
               "</i><div><h3>" +
               esc(b.n) +
@@ -309,13 +312,13 @@ const BarrioShared = window.BarrioShared;
               i +
               '" aria-label="Agregar ' +
               esc(b.n) +
-              '">+</button></article>',
+              '">+</button>' + selectionMark + '</article>',
           )
           .join("");
         $("combos").innerHTML = menu.combos
           .map(
             (c, i) =>
-              '<article class="combo"><i class="drink-icon">' + String.fromCodePoint(0x1f91d) + '</i><div><h3>' +
+              '<article class="combo" style="--flavor:' + catalogColor(menu, "combos", c) + '"><i class="drink-icon">' + String.fromCodePoint(0x1f91d) + '</i><div><h3>' +
               esc(c.n) +
               "</h3><p>" +
               esc(c.d) +
@@ -325,7 +328,7 @@ const BarrioShared = window.BarrioShared;
               i +
               '" aria-label="Agregar ' +
               esc(c.n) +
-              '">+</button></article>',
+              '">+</button>' + selectionMark + '</article>',
           )
           .join("");
         let wa = String(menu.whatsapp).replace(/\D/g, ""),
@@ -396,14 +399,6 @@ const BarrioShared = window.BarrioShared;
         t.classList.add("show");
         clearTimeout(toast.t);
         toast.t = setTimeout(() => t.classList.remove("show"), 2600);
-        ["fab", "cartTop"].forEach((id) => {
-          let e = $(id);
-          if (e) {
-            e.classList.remove("bump");
-            void e.offsetWidth;
-            e.classList.add("bump");
-          }
-        });
       }
       function add(x, source, quiet) {
         let old = cart.find((y) => y.k === x.k);
@@ -580,35 +575,44 @@ const BarrioShared = window.BarrioShared;
           $("cash").value ? "Cambio para devolver: " + fmt(change) : "";
       }
       function markPicked() {
-        $$(".size").forEach((b) => {
-          let q = cart
-            .filter(
-              (x) => x.k === "g:" + b.dataset.flavor + ":" + b.dataset.size ||
-                String(x.k).startsWith("g:" + b.dataset.flavor + ":" + b.dataset.size + ":") ||
-                (x.tipo === "granizado" && x.s === sizes[+b.dataset.size] &&
-                  x.sabores?.length === 1 && x.sabores[0] === b.dataset.flavor),
-            )
-            .reduce((a, x) => a + x.q, 0);
-          b.classList.toggle("on", q > 0);
-          if (q) b.dataset.q = q;
-          else delete b.dataset.q;
+        const paid = cart.filter((item) => !item.regalo);
+        const slushes = paid.filter((item) => item.g || item.tipo === "granizado")
+          .map((item) => ({ ...item, flavors: BarrioIcePricing.flavorNames(item) }));
+        const quantity = (items) => items.reduce((sum, item) => sum + (+item.q || 0), 0);
+        const markButton = (button, count) => {
+          if (!button) return;
+          button.classList.toggle("on", count > 0);
+          if (count) button.dataset.q = count;
+          else delete button.dataset.q;
+        };
+        $$(".flavor, .drink, .combo").forEach((card) => {
+          const badge = card.querySelector(".selection-badge b");
+          if (!badge) return;
+          const sizeButtons = card.querySelectorAll(".size[data-flavor]");
+          let count;
+          if (sizeButtons.length) {
+            // El regalo de la promo se distingue en el carrito. Cuenta aquí el producto elegido.
+            const matching = slushes.filter((item) => item.flavors.includes(sizeButtons[0].dataset.flavor));
+            count = quantity(matching);
+            sizeButtons.forEach((button) => markButton(button, quantity(matching.filter(
+              (item) => item.s === sizes[+button.dataset.size],
+            ))));
+            markButton(card.querySelector(".half-trigger"), quantity(matching.filter((item) => item.flavors.length > 1)));
+          } else {
+            const button = card.querySelector("[data-drink], [data-combo]");
+            if (!button) return;
+            const isDrink = "drink" in button.dataset;
+            const entry = isDrink ? menu.bebidas[+button.dataset.drink] : menu.combos[+button.dataset.combo];
+            const type = isDrink ? "bebida" : "combo";
+            const key = isDrink ? "b:" + button.dataset.drink : "combo:" + button.dataset.combo;
+            count = quantity(paid.filter((item) => entry && item.n === entry.n &&
+              (item.k === key || (item.tipo === type && item.k?.startsWith("r:")))));
+            markButton(button, count);
+          }
+          card.classList.toggle("picked", count > 0);
+          if (badge.textContent !== String(count)) badge.textContent = count;
         });
-        $$(".flavor").forEach((c) => {
-          let n = c.querySelector(".size")?.dataset.flavor,
-            q = cart
-              .filter((x) => String(x.k).indexOf("g:" + n + ":") === 0)
-              .reduce((a, x) => a + x.q, 0);
-          c.classList.toggle("picked", q > 0);
-          if (q) c.dataset.q = q;
-          else delete c.dataset.q;
-        });
-        $$(".add[data-drink]").forEach((b) => {
-          let q = cart
-            .filter((x) => x.k === "b:" + b.dataset.drink)
-            .reduce((a, x) => a + x.q, 0);
-          b.classList.toggle("on", q > 0);
-          b.textContent = q ? "✓" + q : "+";
-        });
+        markButton($("halfLaunch"), quantity(slushes.filter((item) => item.flavors.length > 1)));
       }
       function fly(source) {
         if (!source || matchMedia("(prefers-reduced-motion:reduce)").matches)

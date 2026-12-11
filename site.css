@@ -139,9 +139,6 @@
     opacity 200ms var(--ease-out),
     transform 200ms var(--ease-out);
 }
-.bump {
-  animation: bump 420ms var(--ease-out);
-}
 .flying {
   display: grid;
   width: 40px;
@@ -195,9 +192,6 @@
 }
 .step {
   transition: color 220ms var(--ease-out);
-}
-.size.is-added {
-  animation: added-confirm 360ms var(--ease-out) both;
 }
 .cart-enter > * {
   animation: cart-content-in 480ms var(--ease-out) both;
@@ -332,11 +326,6 @@
     transform: translateX(100%);
   }
 }
-@keyframes bump {
-  45% {
-    transform: scale(1.035);
-  }
-}
 @keyframes save-confirm {
   from {
     opacity: 0.3;
@@ -403,14 +392,6 @@
   }
   58% {
     transform: scale(1.025);
-  }
-  100% {
-    transform: scale(1);
-  }
-}
-@keyframes added-confirm {
-  40% {
-    transform: scale(1.08);
   }
   100% {
     transform: scale(1);

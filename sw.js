@@ -8,6 +8,7 @@ const SHELL = [
   "/index.html",
   "/manifest.webmanifest",
   "/styles.css",
+  "/design-tokens.css",
   "/layout.css",
   "/catalog.css",
   "/site.css",

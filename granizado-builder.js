@@ -7,8 +7,7 @@
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   function flavor(name) { return (menu?.cat || []).find((item) => item.n === name); }
   function color(name) {
-    const value = flavor(name)?.c;
-    return /^#[0-9a-f]{6}$/i.test(String(value || "")) ? value : "#5bc0eb";
+    return window.BarrioShared.catalogColor(menu || {}, "cat", flavor(name));
   }
   function tone(hex, amount) {
     const rgb = hex.slice(1).match(/.{2}/g).map((part) => parseInt(part, 16));

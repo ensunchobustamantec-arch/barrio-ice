@@ -2,6 +2,8 @@
   "use strict";
 
   const revealedKeys = new Set();
+  const motionPreference = matchMedia("(prefers-reduced-motion: reduce)");
+  const feedbackAnimations = new WeakMap();
   let revealObserver = null;
 
   menu = BarrioShared.mergeMenu(menu);
@@ -119,35 +121,30 @@
           price.textContent = (item.d || "") + " · " + fmt(item.p);
       }
     });
+    markPicked();
     decorateRevealTargets();
   }
 
-  function flashAdded(source) {
-    if (!source || !source.matches("[data-flavor], [data-drink], [data-combo]"))
-      return;
-    if (!source.dataset.originalLabel)
-      source.dataset.originalLabel = source.innerHTML;
-    if (!("originalAriaLabel" in source.dataset))
-      source.dataset.originalAriaLabel =
-        source.getAttribute("aria-label") || "";
-    clearTimeout(source.addedTimer);
-    source.textContent = "✓ Agregado";
-    source.setAttribute("aria-label", "Agregado al pedido");
-    source.classList.add("is-added");
-    source.addedTimer = setTimeout(() => {
-      if (!source.isConnected) return;
-      source.innerHTML = source.dataset.originalLabel;
-      if (source.dataset.originalAriaLabel)
-        source.setAttribute("aria-label", source.dataset.originalAriaLabel);
-      else source.removeAttribute("aria-label");
-      source.classList.remove("is-added");
-    }, 1200);
+  function pulse(node, scale, duration) {
+    if (!node?.isConnected || reducedMotion()) return;
+    feedbackAnimations.get(node)?.cancel();
+    feedbackAnimations.set(node, node.animate([
+      { transform: "scale(1)" },
+      { transform: "scale(" + scale + ")", offset: .32 },
+      { transform: "scale(.97)", offset: .68 },
+      { transform: "scale(1)" },
+    ], { duration, easing: "cubic-bezier(.23, 1, .32, 1)" }));
   }
-  function bumpOrderButton() {
-    [$("cartTop"), $("fab")].filter(Boolean).forEach((button) => {
-      button.classList.remove("bump");
-      void button.offsetWidth;
-      button.classList.add("bump");
+  function orderFeedback(source) {
+    if (source?.matches(".size")) {
+      source.classList.add("just-added");
+      clearTimeout(source.addedTimer);
+      source.addedTimer = setTimeout(() => source.classList.remove("just-added"), 780);
+    }
+    pulse(source, 1.05, 240);
+    [$("cartTop"), $("fab")].forEach((button) => {
+      pulse(button, button === $("fab") ? 1.12 : 1.05, 320);
+      pulse(button?.querySelector(".count"), 1.27, 290);
     });
   }
 
@@ -265,10 +262,10 @@
     $("ageBox").classList.toggle("hide", !cart.some((item) => item.adulto));
     paymentChanged();
     updateCashChange();
-    markPicked();
     document.querySelectorAll(".sizes").forEach((group) => {
       const selected = group.querySelector(".size.on");
-      group.dataset.selectedIndex = selected ? selected.dataset.size : "";
+      const last = group.querySelector('.size.on[data-size="' + group.dataset.selectedIndex + '"]');
+      group.dataset.selectedIndex = (last || selected)?.dataset.size || "";
     });
   }
   function updateCashChange() {
@@ -306,7 +303,7 @@
     if (event.target.id === "cash") updateCashChange();
   });
   function reducedMotion() {
-    return matchMedia("(prefers-reduced-motion: reduce)").matches;
+    return motionPreference.matches;
   }
   if ("IntersectionObserver" in window) {
     revealObserver = new IntersectionObserver(
@@ -321,7 +318,7 @@
             );
             return;
           }
-          if (target.matches(".skeleton-grid")) {
+          if (target.matches(".skeleton-grid, .catalog-sparks, .promo-ticker")) {
             target.classList.toggle("is-offscreen", !entry.isIntersecting);
             return;
           }
@@ -395,12 +392,13 @@
         revealObserver?.unobserve(node);
         return;
       }
+      if (node.classList.contains("reveal-pending")) return;
       node.classList.remove("reveal-visible");
       node.classList.add("reveal-pending");
       revealObserver.observe(node);
     });
     document
-      .querySelectorAll(".skeleton-grid")
+      .querySelectorAll(".skeleton-grid, .catalog-sparks, .promo-ticker")
       .forEach((grid) => revealObserver?.observe(grid));
   }
 
@@ -408,12 +406,17 @@
     const hero = document.querySelector(".hero");
     if (hero && !reducedMotion()) hero.classList.add("hero-enter");
     hero && revealObserver?.observe(hero);
+    const tools = $("catalogo");
+    tools?.insertAdjacentHTML("afterbegin",
+      '<span class="catalog-sparks" aria-hidden="true"><i></i><i></i><i></i></span>',
+    );
     decorateRevealTargets();
+    motionPreference.addEventListener("change", decorateRevealTargets);
     document.addEventListener(
       "pointerdown",
       (event) => {
-        const card = event.target.closest?.(".flavor");
-        if (card) {
+        const card = event.target.closest?.(".flavor, .drink, .combo");
+        if (card && event.isPrimary && event.button === 0 && !reducedMotion()) {
           card.classList.remove("is-released");
           card.classList.add("is-pressed");
         }
@@ -424,17 +427,13 @@
       window.addEventListener(
         type,
         (event) => {
-          const card =
-            event.target?.closest?.(".flavor") ||
-            document.querySelector(".flavor.is-pressed");
-          if (!card) return;
+          const card = document.querySelector(".is-pressed");
+          if (!card || !event.isPrimary) return;
           card.classList.remove("is-pressed");
+          if (event.type === "pointercancel" || reducedMotion()) return;
           card.classList.add("is-released");
-          card.addEventListener(
-            "animationend",
-            () => card.classList.remove("is-released"),
-            { once: true },
-          );
+          clearTimeout(card.releaseTimer);
+          card.releaseTimer = setTimeout(() => card.classList.remove("is-released"), 280);
         },
         true,
       ),
@@ -463,12 +462,14 @@
   }
 
   document.addEventListener("barrio:render", decorateCatalog);
+  document.addEventListener("barrio:catalog-error", decorateCatalog);
   document.addEventListener("barrio:draw", refreshCartPresentation);
   document.addEventListener("barrio:item-added", (event) => {
-    flashAdded(event.detail?.source);
-    bumpOrderButton();
+    const source = event.detail?.source;
+    if (source?.matches("[data-flavor]")) source.closest(".sizes").dataset.selectedIndex = source.dataset.size;
+    orderFeedback(source);
   });
   setupMotion();
-  decorateCatalog();
+  if (!$("flavors").classList.contains("skeleton-grid")) decorateCatalog();
   refreshCartPresentation();
 })();

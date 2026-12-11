@@ -421,29 +421,6 @@
         font-size: 0.62rem;
         color: var(--yellow);
       }
-      .flavor.picked {
-        padding-bottom: 38px;
-        border-color: var(--ink);
-        box-shadow: 0 7px 0 var(--ink);
-      }
-      .flavor.picked:after {
-        content: "EN TU PEDIDO · " attr(data-q);
-        position: absolute;
-        left: 0;
-        right: 0;
-        bottom: 0;
-        padding: 4px;
-        text-align: center;
-        background: var(--ink);
-        color: var(--yellow);
-        font-size: 0.64rem;
-        font-weight: 900;
-        letter-spacing: 0.08em;
-      }
-      .add.on {
-        background: var(--ink);
-        color: var(--yellow);
-      }
       .toast {
         position: fixed;
         z-index: 25;
@@ -482,14 +459,6 @@
         background: var(--yellow);
         color: #07131d;
         font-weight: 900;
-      }
-      .bump {
-        animation: bump 0.4s;
-      }
-      @keyframes bump {
-        40% {
-          transform: scale(1.07);
-        }
       }
       @media (max-width: 699px) {
       }

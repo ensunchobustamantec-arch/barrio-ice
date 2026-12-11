@@ -78,21 +78,18 @@
 .flavor .sizes .size { min-height: 58px; font-size: .76rem; }
 .flavor .sizes .size span { margin-top: 4px; font-size: .76rem; white-space: normal; overflow-wrap: anywhere; }
 .flavor .half-trigger { margin-top: 10px; min-height: 44px; }
-.flavor.picked::after { color: #07131d; background: var(--ice); font-weight: 900; }
 .flavor .frozen-cup, .flavor:hover .frozen-cup { transform: none; }
 .flavor:active .cup { transform: perspective(700px) rotateY(8deg) scale(.96); }
 .frozen-cup svg { animation-timing-function: var(--ease-in-out); }
 .frozen-spark { transform-box: fill-box; transform-origin: center; }
 .cart-line:has(> .frozen-cup) { grid-template-columns: 36px minmax(0, 1fr) auto; }
 .flying { animation: none; transition: none; }
-.carttop.bump, .fab.bump { animation: upgrade-order-bounce 360ms var(--ease-out); }
 .float-wa { top: auto; bottom: 20px; }
 .float-wa svg { width: 25px; height: 25px; }
 .document-hidden .frozen-cup svg, .document-hidden .frozen-spark { animation-play-state: paused; }
 .promo-ticker.is-paused .promo-ticker-track, .promo-ticker:focus .promo-ticker-track { animation-play-state: paused; }
 .flavor:has(.frozen-cup.is-paused) .cup::after, .document-hidden .flavor .cup::after { animation-play-state: paused; }
 @keyframes product-sheen { 0%, 64% { opacity: 0; transform: translate3d(-140%, 0, 0); } 70% { opacity: .6; } 86%, 100% { opacity: 0; transform: translate3d(140%, 0, 0); } }
-@keyframes upgrade-order-bounce { 35% { transform: scale(1.14); } 68% { transform: scale(.97); } 100% { transform: scale(1); } }
 @media (min-width: 700px) {
   #flavors.grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
@@ -119,7 +116,212 @@
   .flavor .cup::after { animation: none !important; }
   .flavor .cup, .flavor:active .cup { transform: none !important; transition: none; }
   .flavor .cup::after { display: none; }
-  .carttop.bump, .fab.bump { animation: none; }
   .campaign-card { transition: opacity 120ms; }
 }
 @media (max-height: 500px) { .sheet { height: calc(100dvh - 8px); } .checkout-dock .send-help { display: none; } .checkout-dock .total small { display: inline; } }
+
+.catalog-tools, #sabores, #drinks, #combos {
+  --paper: var(--bi-paper);
+  --ink: var(--bi-ink);
+  --muted: var(--bi-muted);
+  --line: var(--bi-line);
+  --ice: var(--bi-ice);
+  --glass: color-mix(in srgb, var(--bi-paper) 88%, transparent);
+}
+.catalog-tools { position: relative; isolation: isolate; }
+.catalog-tools h2, #sabores h2 { font-family: var(--bi-font-display); }
+.catalog-search, .catalog-empty #catalogResults { border-radius: var(--bi-radius-card); }
+.catalog-search { box-shadow: var(--bi-shadow); }
+.catalog-filters button {
+  position: relative;
+  isolation: isolate;
+  border: 1px solid var(--bi-line);
+  font-family: var(--bi-font-body);
+}
+.catalog-filters button::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--bi-ice);
+  content: "";
+  opacity: 0;
+  transform: scale(.88);
+  transition: opacity var(--bi-duration-enter) var(--bi-ease-out),
+    transform var(--bi-duration-enter) var(--bi-ease-out);
+}
+.catalog-filters button[aria-pressed="true"] {
+  background: var(--bi-surface);
+  border-color: var(--bi-ice);
+  color: var(--bi-frost);
+}
+.catalog-filters button[aria-pressed="true"]::before { opacity: .18; transform: none; }
+.catalog-filters button:active { transform: scale(.96); }
+.catalog-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  clip-path: inset(50%);
+}
+.loading-result .skeleton-line { width: min(10rem, 60%); }
+#shopStatus .skeleton-line { width: 5.75rem; height: .7rem; margin: 0; }
+#flavors .skeleton-card { min-height: 430px; }
+.catalog-sparks {
+  position: absolute;
+  z-index: -1;
+  inset: 10% var(--bi-space-4);
+  pointer-events: none;
+}
+.catalog-sparks i {
+  position: absolute;
+  top: 20%;
+  left: 64%;
+  width: .42rem;
+  height: .42rem;
+  border-radius: 3px;
+  background: var(--bi-frost);
+  box-shadow: 0 0 1rem var(--bi-ice);
+  opacity: .25;
+  animation: catalog-spark-drift 6s ease-in-out infinite;
+}
+.catalog-sparks i:nth-child(2) { top: 73%; left: 77%; animation-delay: -2s; }
+.catalog-sparks i:nth-child(3) { top: 48%; left: 90%; animation-delay: -4s; }
+.catalog-sparks.is-offscreen i, .document-hidden .catalog-sparks i,
+.promo-ticker.is-offscreen .promo-ticker-track, .document-hidden .promo-ticker-track {
+  animation-play-state: paused;
+}
+@keyframes catalog-spark-drift {
+  0%, 100% { opacity: .12; transform: translateY(8px) rotate(35deg); }
+  48% { opacity: .55; transform: translateY(-15px) rotate(80deg); }
+}
+
+:is(.flavor, .drink, .combo):has(.selection-glow) {
+  --selection-ink: color-mix(in srgb, var(--flavor) 40%, var(--bi-ink));
+  position: relative;
+  isolation: isolate;
+  border-radius: var(--bi-radius-card);
+}
+.selection-glow {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border: 2px solid color-mix(in srgb, var(--flavor) 75%, var(--bi-ink));
+  border-radius: inherit;
+  background: radial-gradient(ellipse at 50% 80%, color-mix(in srgb, var(--flavor) 22%, transparent), transparent 80%);
+  box-shadow: inset var(--bi-glow), var(--bi-glow);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--bi-duration-sheet) var(--bi-ease-out);
+}
+.picked > .selection-glow { opacity: 1; }
+.selection-badge {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: .36em;
+  width: fit-content;
+  margin-top: var(--bi-space-2);
+  padding: .25rem .6rem;
+  border: 1px solid color-mix(in srgb, var(--flavor) 55%, var(--bi-line));
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--flavor) 15%, var(--bi-night));
+  color: var(--selection-ink);
+  font: 700 .75rem/1.35 var(--bi-font-body);
+  visibility: hidden;
+  opacity: 0;
+  transform: translateY(4px) scale(.94);
+  transform-origin: left;
+  transition: opacity var(--bi-duration-enter) var(--bi-ease-out),
+    transform var(--bi-duration-enter) var(--bi-ease-out);
+}
+.picked > .selection-badge { visibility: visible; opacity: 1; transform: none; }
+.selection-badge i { font-style: normal; }
+.picked > .selection-badge i { animation: selection-check var(--bi-duration-sheet) var(--bi-ease-out) both; }
+@keyframes selection-check {
+  0% { opacity: 0; transform: translateX(-3px) scale(.65); }
+  65% { opacity: 1; transform: scale(1.24); }
+  100% { opacity: 1; transform: none; }
+}
+:is(.drink, .combo):has(.selection-badge) {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: var(--bi-space-1) var(--bi-space-2);
+}
+:is(.drink, .combo) > .selection-badge { grid-column: 2 / -1; margin: 0; }
+.sizes .size.on, .half-trigger.on, .half-launch.on, .add.on {
+  border-color: color-mix(in srgb, var(--flavor, var(--bi-ice)) 75%, var(--bi-ink));
+  background: color-mix(in srgb, var(--flavor, var(--bi-ice)) 24%, var(--bi-paper));
+  color: var(--selection-ink, var(--bi-frost));
+}
+.sizes .size::after {
+  content: "✓ ×" attr(data-q);
+  display: block;
+  height: 1.1em;
+  visibility: hidden;
+  font-size: .64rem;
+}
+.sizes .size.on::after { visibility: visible; color: var(--selection-ink); }
+.sizes .size.just-added::before {
+  content: "✓ Agregado";
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border-radius: inherit;
+  background: var(--bi-surface);
+  color: var(--selection-ink);
+  font-size: .69rem;
+  pointer-events: none;
+}
+.half-trigger.on::after, .half-launch.on::after { content: " ✓"; margin-inline-start: .25em; }
+.carttop .count, .fab .count { display: inline-block; }
+.sheet {
+  border-radius: var(--bi-radius-sheet) var(--bi-radius-sheet) 0 0;
+  transition: transform var(--bi-duration-sheet) var(--bi-ease-out);
+}
+.scrim { transition: opacity var(--bi-duration-enter) var(--bi-ease-out); }
+
+dialog:is(.half-dialog, .checkout-confirm, .surprise-dialog, .bi-x-promo-dialog, .bi-x-age-gate) {
+  opacity: 0;
+  transform: translateY(12px) scale(.985);
+  transition: opacity var(--bi-duration-enter) var(--bi-ease-out),
+    transform var(--bi-duration-sheet) var(--bi-ease-out);
+  transition-property: opacity, transform, overlay, display;
+  transition-behavior: allow-discrete;
+}
+dialog:is(.half-dialog, .checkout-confirm, .surprise-dialog, .bi-x-promo-dialog, .bi-x-age-gate)[open] {
+  opacity: 1;
+  transform: none;
+}
+dialog:is(.half-dialog, .checkout-confirm, .surprise-dialog, .bi-x-promo-dialog, .bi-x-age-gate)::backdrop {
+  opacity: 0;
+  transition: opacity var(--bi-duration-enter) var(--bi-ease-out), display var(--bi-duration-enter) allow-discrete;
+}
+dialog:is(.half-dialog, .checkout-confirm, .surprise-dialog, .bi-x-promo-dialog, .bi-x-age-gate)[open]::backdrop { opacity: 1; }
+@starting-style {
+  dialog:is(.half-dialog, .checkout-confirm, .surprise-dialog, .bi-x-promo-dialog, .bi-x-age-gate)[open] {
+    opacity: 0;
+    transform: translateY(12px) scale(.985);
+  }
+  dialog:is(.half-dialog, .checkout-confirm, .surprise-dialog, .bi-x-promo-dialog, .bi-x-age-gate)[open]::backdrop { opacity: 0; }
+}
+
+:is(.flavor, .drink, .combo).is-pressed { transform: scale(.96); transition: transform var(--bi-duration-press) var(--bi-ease-out); }
+:is(.flavor, .drink, .combo).is-released { animation: card-release var(--bi-duration-sheet) var(--bi-ease-out) both; }
+@media (hover: hover) and (pointer: fine) {
+  :is(.drink, .combo).reveal-visible:hover:not(.is-pressed) { transform: translateY(-3px); }
+  :is(.drink, .combo) .add:hover { transform: scale(1.05); }
+  .sizes .size:not(.on):hover:not(:disabled) {
+    border-color: var(--flavor);
+    background: var(--bi-surface);
+    color: var(--bi-ink);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .catalog-sparks i, .picked > .selection-badge i { animation: none; }
+  :is(.flavor, .drink, .combo).is-pressed, .catalog-filters button:active { transform: none; }
+}
