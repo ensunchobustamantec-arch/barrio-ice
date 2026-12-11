@@ -2,6 +2,8 @@
 
 Fecha: 10 de diciembre de 2026. Rama: `analisis-ux-barrio-ice`. La tienda sigue siendo HTML/CSS/JavaScript vanilla, sin dependencias nuevas en producción.
 
+Corrección solicitada por el dueño: se restauran el tamaño, la composición y las animaciones originales del logo en el hero. Se eliminan los dos vasos decorativos de debajo. El archivo original `logo-dark.webp` se usa sin modificar y se conserva en la caché offline. Los vasos renovados siguen en catálogo y carrito.
+
 ## Recorrido y límites
 
 El recorrido probado es catálogo → tamaño/mezcla → carrito → entrega manual o GPS → validación → objeto de pedido → seguimiento → mensaje de WhatsApp. Se utilizó Chromium con JavaScript y un servicio Firebase simulado; las aperturas de WhatsApp se interceptaron. **No se crearon ventas reales ni se enviaron mensajes.**
@@ -34,9 +36,9 @@ Las coordenadas se comprobaron ausentes del objeto persistido y de `localStorage
 ## Cambios de recursos
 
 - Isotipo: antes 87.976 bytes; variantes de 96/192/320 px: 7.274 / 18.694 / 39.404 bytes. Se seleccionan según tamaño y densidad.
-- Logo del hero/intro: antes 270.974 bytes; versión compartida de 320 × 497: 94.932 bytes, con alfa y colores conservados.
-- La precarga de los dos logos grandes sumaba 377.422 bytes; la pareja nueva hero/isotipo básico suma 102.206 bytes, aproximadamente 73 % menos para esos recursos precargados. No es una reducción equivalente de toda la web.
-- La regresión registró 407.301 bytes de transferencia inicial sin fuentes externas/Firebase, con sus datos de prueba. No es una medición controlada de producción ni LCP.
+- Logo del hero: se restaura el original de 625 × 970 y 270.974 bytes, sin alterar sus colores, imagen ni proporción. La versión ligera de la intro conserva 94.932 bytes.
+- La precarga incluye ahora el logo original del hero además de la variante de intro y el isotipo básico. El ahorro anterior del 73 % para la pareja de recursos deja de aplicar al restablecer el logo original.
+- La iteración anterior al restablecimiento del logo registró 407.301 bytes de transferencia inicial sin fuentes externas/Firebase, con sus datos de prueba. Esa cifra no describe el peso posterior de restaurar el recurso original y no es una medición de LCP.
 
 ## Pendiente externo
 

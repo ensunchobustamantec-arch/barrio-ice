@@ -77,7 +77,10 @@ async function main() {
       await page.waitForTimeout(750);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, `${width}: horizontal overflow`);
       assert.equal(await page.evaluate(() => window.__geoCalls), 0);
-      if (height >= 640) assert.ok((await page.locator('.hero .buttons .primary').boundingBox()).y < height, `${width}: CTA below first screen`);
+      const logo = await page.locator('.hero-logo').boundingBox();
+      assert.ok(logo.height > 430 && logo.width >= (width <= 600 ? width * .7 : 270), `${width}: the original large logo must remain prominent`);
+      assert.equal(await page.locator('#heroStage .frozen-cup, #heroStage .hero-products').count(), 0, 'No added drinks underneath the logo');
+      assert.match(await page.locator('.hero-logo').getAttribute('src'), /\/logo-dark\.webp$/);
       await screenshot(page, `${width}x${height}-inicio`);
       await page.locator("#catalogSearch").fill("limon");
       assert.equal(await page.locator("#flavors .flavor:visible").count(), 1);
@@ -103,7 +106,10 @@ async function main() {
       assert.equal(await page.locator('#flavors [data-flavor="Mora"][data-size="0"]').evaluate(node => node.classList.contains("on")), true);
       assert.equal(await page.locator("#fab").getAttribute("hidden"), null);
       await page.locator("#cartTop").click();
-      await page.waitForTimeout(400);
+      await page.waitForFunction(() => {
+        const box = document.getElementById("send").getBoundingClientRect();
+        return box.top >= 0 && box.bottom <= innerHeight + 1;
+      });
       assert.equal(await page.locator("#lines > .cart-line > .frozen-cup").count(), 1, "Cart artwork survives the final redraw");
       const dock = await page.locator("#send").boundingBox();
       assert.ok(dock.y >= 0 && dock.y + dock.height <= height + 1, `${width}: send button outside viewport`);
@@ -255,8 +261,8 @@ async function main() {
     await offlinePage.goto(`http://127.0.0.1:${server.address().port}/?e2e=1`);
     await offlinePage.evaluate(() => navigator.serviceWorker.ready);
     await offlinePage.waitForFunction(() => !!navigator.serviceWorker.controller);
-    const cached = await offlinePage.evaluate(async () => !!(await caches.match("/assets/brand/logo-hero.webp")));
-    assert.equal(cached, true, "Optimized logo must be cached");
+    const cached = await offlinePage.evaluate(async () => !!(await caches.match("/assets/brand/logo-dark.webp")));
+    assert.equal(cached, true, "Original logo must be cached");
     await offline.setOffline(true);
     await offlinePage.reload({ waitUntil: "domcontentloaded" });
     await offlinePage.waitForFunction(() => !!window.__barrio && document.querySelectorAll("#flavors .flavor").length === 3);
