@@ -62,6 +62,9 @@
       promo: clean(line.promo || "", 30),
       ahorroUnitario: +line.ahorroUnitario || 0,
       secondFlavor: clean(line.secondFlavor || "", 30),
+      ...(line.productId ? { productId: line.productId } : {}),
+      ...(line.presentationId ? { presentationId: line.presentationId } : {}),
+      ...(line.secondProductId ? { secondProductId: line.secondProductId } : {}),
     }));
     const order = {
       items,
@@ -88,7 +91,15 @@
       creadoEn: store.time(),
     };
     try {
-      order.id = await store.createOrder(order);
+      if (menu.catalogRevision) {
+        const confirmed = await store.createCatalogOrder(
+          items.filter((line) => !line.regalo).map(({ n, s, sabores, tipo, q, secondFlavor, productId, presentationId, secondProductId }) =>
+            ({ n, s, sabores, tipo, q, secondFlavor, productId, presentationId, secondProductId })),
+          Catalog.quoteKey(result),
+          { name, phone, type: order.entrega.tipo, address: order.entrega.direccion, reference, method, cash: order.conCuanto, notes, adult: order.mayor18 },
+        );
+        Object.assign(order, confirmed);
+      } else order.id = await store.createOrder(order);
       document.dispatchEvent(
         new CustomEvent("barrio:order-created", { detail: { id: order.id } }),
       );
@@ -106,7 +117,19 @@
       submitting = false;
       console.error(error);
       $("checkoutError").textContent =
-        error?.code === "permission-denied"
+        error?.code === "catalog-changed"
+          ? "La carta cambió. Revisa los productos y precios de tu pedido antes de volver a enviar."
+          : error?.code === "closed"
+          ? menu.closedMessage
+          : error?.code === "adult-required"
+          ? "Confirma que eres mayor de 18 años."
+          : error?.code === "order-too-large"
+          ? "El pedido supera el máximo en línea. Puedes comunicarte con la tienda por WhatsApp."
+          : error?.code === "invalid-order"
+          ? "Revisa tus datos y el método de pago."
+          : error?.code === "firebase-write" || error?.code === "menu-unavailable" || error?.code === "catalog-unavailable"
+          ? "No se pudo confirmar el pedido con la tienda. Inténtalo de nuevo."
+          : error?.code === "permission-denied"
           ? "Firebase rechazó el pedido. Publica primero las reglas de transición de Firestore."
           : error?.code === "unavailable" || error?.code === "network-request-failed"
             ? "No hay conexión con Firebase. Revisa internet e inténtalo de nuevo."

@@ -3,7 +3,6 @@
   let menu = null, selection = { names: [], size: "Mediano", gift: "", mixed: false };
   const $ = (id) => document.getElementById(id);
   const esc = (value) => window.BarrioShared.esc(value);
-  const sizes = ["Pequeño", "Mediano", "Grande"];
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   function flavor(name) { return (menu?.cat || []).find((item) => item.n === name); }
   function color(name) {
@@ -74,11 +73,11 @@
   document.addEventListener("barrio:render", (event) => { menu = event.detail?.menu || menu; draw(); });
   document.addEventListener("click", (event) => {
     const size = event.target.closest("[data-flavor][data-size]");
-    if (size && !size.disabled) set([size.dataset.flavor], sizes[Number(size.dataset.size)], false);
+    if (size && !size.disabled) set([size.dataset.flavor], size.dataset.sizeLabel, false);
   });
   document.addEventListener("change", (event) => {
     if (["halfFlavorA", "halfFlavorB", "halfSize"].includes(event.target.id)) {
-      set([$("halfFlavorA")?.value, $("halfFlavorB")?.value], sizes[Number($("halfSize")?.value || 1)], true);
+      set([$("halfFlavorA")?.value, $("halfFlavorB")?.value], $("halfSize")?.selectedOptions[0]?.text, true);
     } else if (event.target.id === "promoGiftFlavor" || event.target.matches("[data-gift-flavor]")) {
       selection.gift = event.target.value;
       draw();

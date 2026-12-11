@@ -195,12 +195,15 @@
       <section class="catalog-tools shell" id="catalogo" aria-labelledby="catalogTitle">
         <div class="catalog-tools-head"><div><span class="eyebrow">La carta del barrio</span><h2 id="catalogTitle" data-view-heading tabindex="-1">Encuentra tu frío</h2></div><button id="surpriseProduct" class="secondary" type="button" disabled>✦ Sorpréndeme</button></div>
         <div class="catalog-search"><label class="sr-only" for="catalogSearch">Buscar productos</label><input id="catalogSearch" type="search" placeholder="Busca un sabor, una bebida o un combo" autocomplete="off" /><button id="clearSearch" class="text-action" type="button" hidden>Limpiar</button></div>
-        <nav id="catalogFilters" class="catalog-filters" aria-label="Categorías de productos">
-          <button type="button" data-category="all" aria-pressed="true">Todo</button><button type="button" data-category="flavors" aria-pressed="false" hidden>Granizados</button><button type="button" data-category="combos" aria-pressed="false" hidden>Combos</button><button type="button" data-category="drinks" aria-pressed="false" hidden>Bebidas</button>
-        </nav>
+        <p id="catalogAlcoholWarning" class="catalog-alcohol" hidden></p>
         <p id="catalogResults" class="loading-result" role="status" aria-live="polite"><span class="skeleton-line" aria-hidden="true"></span><span class="catalog-sr-only">Cargando la carta…</span></p>
         <div id="catalogLoadError" class="notice" role="alert" hidden>No pudimos actualizar la carta. Revisa tu conexión y vuelve a intentarlo. <button id="retryCatalog" class="text-action" type="button">Reintentar</button></div>
       </section>
+      <div class="catalog-filter-bar shell">
+        <nav id="catalogFilters" class="catalog-filters" aria-label="Categorías de productos">
+          <button type="button" data-category="all" aria-pressed="true">Todo</button>
+        </nav>
+      </div>
       <section class="section shell" id="sabores">
         <div class="head">
           <div>
@@ -212,6 +215,7 @@
         <div class="week" id="week"></div>
         <div class="catalog-scene">
           <div class="grid" id="flavors"></div>
+          <div id="catalogCategories" hidden></div>
         </div>
         <aside id="biXBuilder" class="bi-x-builder hide" aria-live="polite"></aside>
         <button id="halfLaunch" class="secondary half-launch hide" type="button">
@@ -334,7 +338,7 @@
           ><a id="footMaps" href="#sedes" hidden>Ubicación</a
           >
         </div>
-        <p>Venta de licor solo a mayores de 18 años.</p>
+        <p id="footerAlcoholWarning">Venta de licor solo a mayores de 18 años.</p>
       </footer>
     </main>
     <dialog id="halfDialog" class="half-dialog" aria-labelledby="halfTitle">
@@ -528,6 +532,7 @@
     </dialog>
 
     <script defer src="./shared/daily-pricing.js"></script>
+    <script defer src="./shared/catalog.js"></script>
     <script defer src="./pricing.js"></script>
     <script defer src="./shared/menu-schema.js"></script>
     <script defer src="./shared/site-pages.js"></script>
@@ -542,6 +547,7 @@
     <script defer src="./store-firebase.js"></script>
     <script defer src="./hero-scene.js"></script>
     <script defer src="./site-navigation.js"></script>
+    <script defer src="./storefront-catalog.js"></script>
     <script defer src="./storefront.js"></script>
     <script defer src="./motion.js"></script>
     <script defer src="./delivery-location.js"></script>

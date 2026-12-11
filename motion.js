@@ -50,12 +50,6 @@
     });
   }
 
-  function allTodayFlavors() {
-    const names = menu.dias?.[now().getDay()] || [];
-    return names
-      .map((name) => flavor(name))
-      .filter((item) => item && item.active !== false && !sold(item.n));
-  }
   function flavorText(item, includeProduct = true) {
     const names = BarrioIcePricing.flavorNames(item);
     if (names.length > 1) return names.join(" / ") + " (mitad y mitad)";
@@ -72,55 +66,17 @@
       delete grid.dataset.loadingKind;
       grid.setAttribute("aria-busy", "false");
     });
-    const todayNames = menu.dias?.[now().getDay()] || [];
-    document.querySelectorAll(".flavor").forEach((card) => {
-      const button = card.querySelector("[data-flavor]");
-      if (!button) return;
-      const item = flavor(button.dataset.flavor);
-      const inactive = !item || item.active === false;
-      const ageBadge = card.querySelector(".tag.adult");
-      if (item && (item.l || item.adulto) && !ageBadge) {
-        const badge = document.createElement("span");
-        badge.className = "tag adult";
-        badge.textContent = "+18 · LICOR";
-        const existingBadge = card.querySelector(".tag");
-        if (existingBadge) existingBadge.after(badge);
-        else card.prepend(badge);
-      } else if ((!item || !(item.l || item.adulto)) && ageBadge)
-        ageBadge.remove();
-      card.querySelectorAll("[data-flavor]").forEach((sizeButton) => {
-        sizeButton.disabled = sizeButton.disabled || inactive;
-      });
-      card.querySelector(".half-trigger")?.remove();
-      if (
-        menu.mitadMitad &&
-        todayNames.filter(
-          (name) => flavor(name)?.active !== false && !sold(name),
-        ).length > 1
-      ) {
-        card.insertAdjacentHTML(
-          "beforeend",
-          '<button class="half-trigger" type="button" data-half-launch="' +
-            esc(button.dataset.flavor) +
-            '">Mitad y mitad</button>',
-        );
+    const available = availableHalfFlavors();
+    if (menu.mitadMitad && available.length > 1) {
+      for (const card of document.querySelectorAll(".flavor:not(.sold)")) {
+        const name = card.querySelector("[data-flavor]")?.dataset.flavor;
+        if (card.querySelector(".half-trigger")) continue;
+        if (!name || !variantsFor(entryFor(name)).some((variant) =>
+          compatibleFlavors(variant).some((entry) => entry.item.n !== name))) continue;
+        card.insertAdjacentHTML("beforeend", '<button class="half-trigger" type="button" data-half-launch="' +
+          esc(name) + '">Mitad y mitad</button>');
       }
-    });
-    document.querySelectorAll("[data-drink]").forEach((button) => {
-      const item = menu.bebidas[+button.dataset.drink];
-      const card = button.closest(".drink");
-      if (card) card.hidden = !item || item.active === false;
-    });
-    document.querySelectorAll("[data-combo]").forEach((button) => {
-      const item = menu.combos[+button.dataset.combo],
-        card = button.closest(".combo");
-      if (card) {
-        card.hidden = !item || item.active === false;
-        const price = card.querySelector("p");
-        if (item && price)
-          price.textContent = (item.d || "") + " · " + fmt(item.p);
-      }
-    });
+    }
     markPicked();
     decorateRevealTargets();
   }
@@ -148,19 +104,10 @@
     });
   }
 
-  function flavorOptions(selected) {
-    return allTodayFlavors()
-      .map(
-        (item) =>
-          '<option value="' +
-          esc(item.n) +
-          '" ' +
-          (item.n === selected ? "selected" : "") +
-          ">" +
-          esc(item.n) +
-          "</option>",
-      )
-      .join("");
+  function flavorOptions(line) {
+    return compatibleGifts(line).map(({ item, adult }) =>
+      '<option value="' + esc(item.n) + '"' + (item.n === (line.giftFlavor || line.sabores?.[0]) ? ' selected' : '') +
+      '>' + esc(item.n) + (adult ? ' (+18)' : '') + '</option>').join("");
   }
   function animateCurrency(node, value, previousValue) {
     if (!node) return;
@@ -195,13 +142,11 @@
       .map((item) => {
         const isGranizado = item.g === true || item.tipo === "granizado";
         const offerSelect =
-          isGranizado && dayPlan().active
+          isGranizado && dayPlan().active && menu.funcionesNuevas?.saboresDistintos2x1 !== false && compatibleGifts(item).length
             ? '<label><small>¿Qué sabor quieres de regalo?</small><select class="gift-select" data-gift-flavor="' +
               esc(item.k) +
               '">' +
-              flavorOptions(
-                item.giftFlavor || BarrioIcePricing.flavorNames(item)[0],
-              ) +
+              flavorOptions(item) +
               '</select></label><button type="button" class="secondary gift-same" data-gift-same="' +
               esc(item.k) +
               '">El mismo</button>'
@@ -280,13 +225,6 @@
   }
   document.addEventListener("change", (event) => {
     const target = event.target;
-    if (target.matches("[data-gift-flavor]")) {
-      const item = cart.find((line) => line.k === target.dataset.giftFlavor);
-      if (item) {
-        item.giftFlavor = target.value;
-        document.dispatchEvent(new Event("barrio:draw-request"));
-      }
-    }
     if (target.id === "payment" || target.id === "delivery") updateCashChange();
   });
   document.addEventListener("click", (event) => {

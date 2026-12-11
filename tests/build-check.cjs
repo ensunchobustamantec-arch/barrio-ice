@@ -18,7 +18,7 @@ for (const file of ["sw.js", "admin/sw.js"]) {
   assert.doesNotMatch(fs.readFileSync(path.join(fixture, file), "utf8"), /__BUILD_ID__/);
   assert.match(fs.readFileSync(path.join(root, file), "utf8"), /__BUILD_ID__/, "Do not stamp the working tree");
 }
-const changed = ["storefront.js", "checkout.js", "motion.js", "cart-motion.js", "hero-scene.js", "frozen-ui.js", "delivery-location.js", "cart-actions.js", "catalog-tools.js", "product-motion.js", "campaigns.js", "shared/campaigns.js", "store-firebase.js", "intro.js", "sw.js", "admin/sw.js", "shared/site-pages.js", "site-navigation.js", "admin/site-settings.js"];
+const changed = ["storefront.js", "checkout.js", "motion.js", "cart-motion.js", "hero-scene.js", "frozen-ui.js", "delivery-location.js", "cart-actions.js", "catalog-tools.js", "product-motion.js", "campaigns.js", "shared/campaigns.js", "store-firebase.js", "intro.js", "sw.js", "admin/sw.js", "shared/site-pages.js", "site-navigation.js", "admin/site-settings.js", "shared/catalog.js", "storefront-catalog.js", "admin/catalog-editor.js", "api/catalog-order.js"];
 for (const file of changed) new vm.Script(fs.readFileSync(path.join(root, file), "utf8"), { filename: file });
 for (const file of ["index.html", "admin/index.html"]) {
   const html = fs.readFileSync(path.join(root, file), "utf8");
