@@ -124,6 +124,7 @@
     <link rel="stylesheet" href="./themes.css" />
     <link rel="stylesheet" href="./christmas.css" />
     <link rel="stylesheet" href="./storefront-upgrade.css" />
+    <link rel="stylesheet" href="./site-navigation.css" />
   </head>
   <body>
     <section id="barrioIntro" class="barrio-intro"></section>
@@ -133,7 +134,7 @@
     <dialog id="promoDialog" class="bi-x-promo-dialog" aria-labelledby="promoTitle">
       <div class="bi-x-promo-card"><div class="bi-x-promo-head"><span class="eyebrow">Promo activa</span><button id="promoClose" class="close" type="button" aria-label="Cerrar">×</button></div><h2 id="promoTitle">Tu 2x1</h2><p>Granizado 1: <strong id="promoBaseFlavor"></strong></p><label class="field" for="promoGiftFlavor">Granizado 2 · regalo<select id="promoGiftFlavor"></select></label><div class="bi-x-promo-actions"><button id="promoConfirm" class="primary" type="button">Agregar 2x1</button></div></div>
     </dialog>
-    <header class="top shell">
+    <header class="top shell" id="storeHeader">
       <a class="brand" href="#inicio" aria-label="Barrio Ice inicio"
         ><img
           data-brand="logo-mark"
@@ -143,52 +144,78 @@
           alt="Logo Barrio Ice"
         /><span><b>BARRIO ICE</b><small>COLD FLOW · MONTERÍA</small></span></a
       >
+      <button class="icon store-nav-toggle" id="storeNavToggle" type="button" aria-label="Menú" aria-expanded="false" aria-controls="storeNav" hidden>
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+          <path d="M4 7h16M4 12h16M4 17h16" />
+        </svg>
+      </button>
+      <nav id="storeNav" class="store-nav" aria-label="Navegación principal" hidden><ul></ul></nav>
       <div class="actions">
-        <button class="pill carttop" id="cartTop">
-          Pedido <span class="badge count">0</span>
+        <button class="pill carttop" id="cartTop" type="button">
+          Mi pedido <span class="badge count">0</span>
         </button>
       </div>
     </header>
-    <section id="biXDrop" class="bi-x-drop shell hide" aria-live="polite"><div><span class="bi-x-drop-kicker">Lanzamiento del día</span><h2 id="biXDropTitle">Hoy: sabores del día</h2><p id="biXDropFlavors"></p><small id="biXDropTomorrow"></small></div></section>
+    <main id="storefront" tabindex="-1">
+    <section id="tableBanner" class="shell table-banner" role="status" aria-live="polite" hidden>
+      <div><strong id="tableStatus"></strong><p id="tableHelp"></p><a id="leaveTable" href="./" hidden>Ir a domicilio o recogida</a></div>
+    </section>
+    <div id="homeBanner">
+      <section id="biXDrop" class="bi-x-drop shell hide" aria-live="polite"><div><span class="bi-x-drop-kicker">Lanzamiento del día</span><h2 id="biXDropTitle">Hoy: sabores del día</h2><p id="biXDropFlavors"></p><small id="biXDropTomorrow"></small></div></section>
+    </div>
     <div id="orderHistory" class="order-history shell hide" aria-label="Pedidos recientes">
       <details>
         <summary id="orderHistorySummary">Mis pedidos</summary>
         <div id="orderHistoryList" class="order-history-list"></div>
       </details>
     </div>
-    <main id="storefront">
+    <div data-store-view="home">
       <section class="hero shell" id="inicio">
         <div class="hero-copy">
           <span class="eyebrow"
             ><i class="dot"></i><span id="heroStatus">Cargando</span></span
           >
-          <h1 class="sr-only">Barrio Ice</h1>
+          <h1 class="sr-only" data-view-heading tabindex="-1">Barrio Ice</h1>
           <p class="lede">
             Granizados con sabor a esquina, gaseosas heladas y cervezas para
             soltar el calor de Montería.
+            <small class="hero-phrase" data-brand-phrase="hero" hidden></small>
           </p>
           <div class="buttons">
-            <a class="primary" href="#catalogo">Pedir algo frío ↓</a
-            ><button class="secondary" id="repeat">↻ Repetir mi pedido</button>
+            <a class="primary" href="#catalogo" data-home-catalog-link>Pedir algo frío ↓</a
+            ><button class="secondary" id="repeat" data-home-catalog-link>↻ Repetir mi pedido</button>
           </div>
-          <div class="promo-ticker" role="note" aria-label="2x1 en días seleccionados">
-            <div class="promo-ticker-track">
-              <span>2X1 EN DÍAS SELECCIONADOS <i>✦</i> CONSULTA LOS DÍAS ACTIVOS EN SABORES DE HOY <i>✦</i>&nbsp;</span>
-              <span aria-hidden="true">2X1 EN DÍAS SELECCIONADOS <i>✦</i> CONSULTA LOS DÍAS ACTIVOS EN SABORES DE HOY <i>✦</i>&nbsp;</span>
+          <div class="promo-ticker">
+            <div class="promo-ticker-window" role="note" aria-label="Novedades del barrio">
+              <div class="promo-ticker-track">
+                <span><b data-home-catalog-link>2X1 EN DÍAS SELECCIONADOS <i aria-hidden="true">✦</i> Consulta Sabores de hoy</b><b data-brand-phrase="ticker" hidden></b></span>
+                <span aria-hidden="true"><b data-home-catalog-link>2X1 EN DÍAS SELECCIONADOS <i>✦</i> Consulta Sabores de hoy</b><b data-brand-phrase="ticker" hidden></b></span>
+              </div>
             </div>
+            <button id="toggleBrandPhrases" class="ticker-pause" type="button" aria-label="Pausar la rotación de frases" hidden><span aria-hidden="true">Ⅱ</span></button>
           </div>
         </div>
       </section>
-      <section class="shell campaign-section" id="campaignSection" aria-label="Promociones y novedades" hidden><div id="campaignCards" class="campaign-cards"></div></section>
+      <section class="shell campaign-section" id="campaignSection" aria-label="Promoción activa" hidden><div id="campaignCards" class="campaign-cards"></div></section>
+      <section class="shell featured-campaigns" id="featuredCampaigns" aria-labelledby="featuredCampaignsTitle" hidden>
+        <div class="featured-campaigns-head"><h2 id="featuredCampaignsTitle">Eventos y promos</h2><a class="secondary" href="#eventos">Ver todos</a></div>
+        <div id="featuredCampaignCards" class="campaign-cards"></div>
+      </section>
+    </div>
+    <div id="carta" data-store-view="carta" hidden>
       <section class="catalog-tools shell" id="catalogo" aria-labelledby="catalogTitle">
-        <div class="catalog-tools-head"><div><span class="eyebrow">La carta del barrio</span><h2 id="catalogTitle">Encuentra tu frío</h2></div><button id="surpriseProduct" class="secondary" type="button" disabled>✦ Sorpréndeme</button></div>
+        <div class="catalog-tools-head"><div><span class="eyebrow">La carta del barrio</span><h2 id="catalogTitle" data-view-heading tabindex="-1">Encuentra tu frío</h2></div><button id="surpriseProduct" class="secondary" type="button" disabled>✦ Sorpréndeme</button></div>
         <div class="catalog-search"><label class="sr-only" for="catalogSearch">Buscar productos</label><input id="catalogSearch" type="search" placeholder="Busca un sabor, una bebida o un combo" autocomplete="off" /><button id="clearSearch" class="text-action" type="button" hidden>Limpiar</button></div>
-        <nav id="catalogFilters" class="catalog-filters" aria-label="Categorías de productos">
-          <button type="button" data-category="all" aria-pressed="true">Todo</button><button type="button" data-category="flavors" aria-pressed="false" hidden>Granizados</button><button type="button" data-category="combos" aria-pressed="false" hidden>Combos</button><button type="button" data-category="drinks" aria-pressed="false" hidden>Bebidas</button>
-        </nav>
-        <p id="catalogResults" class="loading-result" role="status" aria-live="polite"><span class="skeleton-line" aria-hidden="true"></span><span class="catalog-sr-only">Cargando la carta…</span></p>
+        <p id="catalogAlcoholWarning" class="catalog-alcohol" hidden></p>
+        <p id="catalogResults" class="loading-result" role="status" aria-live="polite"><span class="skeleton-line" aria-hidden="true"></span><span class="catalog-sr-only">Cargando la carta…</span><small class="brand-context" data-brand-phrase="loading" aria-hidden="true" hidden></small></p>
+        <p id="catalogEmptyPhrase" class="brand-context" hidden><span data-brand-phrase="empty" hidden></span></p>
         <div id="catalogLoadError" class="notice" role="alert" hidden>No pudimos actualizar la carta. Revisa tu conexión y vuelve a intentarlo. <button id="retryCatalog" class="text-action" type="button">Reintentar</button></div>
       </section>
+      <div class="catalog-filter-bar shell">
+        <nav id="catalogFilters" class="catalog-filters" aria-label="Categorías de productos">
+          <button type="button" data-category="all" aria-pressed="true">Todo</button>
+        </nav>
+      </div>
       <section class="section shell" id="sabores">
         <div class="head">
           <div>
@@ -200,6 +227,7 @@
         <div class="week" id="week"></div>
         <div class="catalog-scene">
           <div class="grid" id="flavors"></div>
+          <div id="catalogCategories" hidden></div>
         </div>
         <aside id="biXBuilder" class="bi-x-builder hide" aria-live="polite"></aside>
         <button id="halfLaunch" class="secondary half-launch hide" type="button">
@@ -224,22 +252,23 @@
         </div>
         <div class="grid" id="drinks"></div>
       </section>
+    </div>
+    <div id="homeDetails">
       <section class="section shell">
         <div class="feature">
           <span class="eyebrow">❄ Recomendado de la casa</span>
           <h2 id="daily">Sabor del día</h2>
           <p id="dailyCopy">Sacando hielo del congelador…</p>
-          <a class="primary" href="#sabores">Lo quiero probar</a>
+          <a class="primary" href="#sabores" data-home-catalog-link>Lo quiero probar</a>
         </div>
       </section>
-      <section class="section shell brand-story" aria-labelledby="brandStoryTitle"><div><span class="eyebrow">Cold Flow · Montería</span><h2 id="brandStoryTitle">Del barrio, para tu parche</h2><p id="brandStoryCopy"></p></div><a class="secondary" href="#catalogo">Armar mi pedido ↗</a></section>
+      <section class="section shell brand-story" aria-labelledby="brandStoryTitle"><div><span class="eyebrow">Cold Flow · Montería</span><h2 id="brandStoryTitle">Del barrio, para tu parche</h2><p id="brandStoryCopy"></p></div><a class="secondary" href="#catalogo" data-home-catalog-link>Armar mi pedido ↗</a></section>
       <section class="section shell">
         <div class="info">
-          <article>
+          <article id="homeLocation" hidden>
             <h3>📍 Desde Montería</h3>
-            <p>Tu barrio merece un frío bien servido.</p>
-            <p id="businessAddress" hidden></p><p id="businessHours" class="business-hours" hidden></p>
-            <a id="maps" target="_blank" rel="noopener">Ver ubicación →</a>
+            <p>Consulta dónde puedes visitarnos.</p>
+            <a href="#sedes">Ver sedes →</a>
           </article>
           <article>
             <h3>📸 El flow en Instagram</h3>
@@ -279,6 +308,32 @@
           <p>Sí, exclusivamente a mayores de 18 años.</p>
         </details>
       </section>
+    </div>
+      <section id="sedes" class="section shell store-page" data-store-view="sedes" aria-labelledby="locationsTitle" hidden>
+        <h2 id="locationsTitle" class="store-page-title" data-view-heading tabindex="-1">Sedes</h2>
+        <div id="storeLocations" class="store-locations"></div>
+        <article id="legacyLocation" class="store-location" hidden>
+          <h3>Barrio Ice · Montería</h3>
+          <p id="businessAddress" hidden></p>
+          <p id="businessHours" class="business-hours" hidden></p>
+          <a id="maps" class="secondary" target="_blank" rel="noopener" hidden>Ver en el mapa ↗</a>
+        </article>
+        <p id="locationsEmpty" class="notice">Todavía no hay sedes publicadas.</p>
+      </section>
+      <section id="eventos" class="section shell store-page" data-store-view="eventos" aria-labelledby="eventsTitle" hidden>
+        <h2 id="eventsTitle" class="store-page-title" data-view-heading tabindex="-1">Eventos</h2>
+        <div id="eventCards" class="campaign-cards"></div>
+        <p id="eventsEmpty" class="notice">Todavía no hay eventos publicados. <small class="brand-context" data-brand-phrase="empty" hidden></small></p>
+      </section>
+      <section id="homeFallback" class="section shell store-page" aria-labelledby="fallbackTitle" hidden>
+        <h2 id="fallbackTitle" class="store-page-title" tabindex="-1">Barrio Ice</h2>
+        <p id="storeUnavailable" class="notice">Elige una sección del menú.</p>
+      </section>
+      <div id="storeRouteLoading" class="shell store-route-loading" role="status" hidden>
+        <span class="skeleton-line" aria-hidden="true"></span>
+        <span class="catalog-sr-only">Consultando la sección…</span>
+        <p class="brand-context" data-brand-phrase="loading" aria-hidden="true" hidden></p>
+      </div>
       <footer class="footer">
         <img
           data-brand="logo-mark"
@@ -289,14 +344,16 @@
           loading="lazy"
         />
         <p>
-          Del barrio, bien helado. Granizados, gaseosas y cervezas en Montería.
+          Granizados, gaseosas y cervezas en Montería.
+          <small class="footer-phrase" data-brand-phrase="footer" hidden></small>
         </p>
         <div>
           <a id="footInsta" target="_blank" rel="noopener">Instagram</a
-          ><a id="footMaps" target="_blank" rel="noopener">Ubicación</a
+          ><a id="footMaps" href="#sedes" hidden>Ubicación</a
           >
         </div>
-        <p>Venta de licor solo a mayores de 18 años.</p>
+        <p id="footerAlcoholWarning">Venta de licor solo a mayores de 18 años.</p>
+        <button class="text-action" id="toggleFooterPhrases" type="button" hidden>Pausar frases</button>
       </footer>
     </main>
     <dialog id="halfDialog" class="half-dialog" aria-labelledby="halfTitle">
@@ -326,6 +383,10 @@
         <button id="halfAdd" class="primary" type="button">Agregar al pedido</button>
       </div>
     </dialog>
+    <dialog id="campaignDetails" class="campaign-dialog" aria-labelledby="campaignDetailsTitle">
+      <button class="icon campaign-close" id="closeCampaignDetails" type="button" aria-label="Cerrar detalles" autofocus>×</button>
+      <div id="campaignDetailsContent"></div>
+    </dialog>
     <main id="tracking" class="shell hide">
       <section class="tracker">
         <img
@@ -337,13 +398,16 @@
         />
         <h2>Tu pedido va en flow</h2>
         <p id="trackingCopy">Buscando tu pedido…</p>
+        <p id="trackingLoadingPhrase" class="brand-context" aria-hidden="true"><span data-brand-phrase="loading" hidden></span></p>
+        <p id="trackingPhrase" class="tracking-phrase" hidden><span data-brand-phrase="confirmation" hidden></span></p>
         <p class="tracking-help">
           El estado se actualiza aquí cuando el negocio cambie tu pedido. Guarda o comparte este enlace para volver a consultarlo.
         </p>
         <div class="steps" id="steps"></div>
         <p id="trackingMeta"></p>
+        <p id="trackingTableHint" hidden>Ya enviamos el pedido al equipo. Puedes consultar aquí cómo va.</p>
         <div class="tracking-actions">
-          <a href="./" class="primary">Volver a pedir</a>
+          <a href="./" id="trackOrderAgain" class="primary">Volver a pedir</a>
           <a href="./" class="secondary">Mis pedidos</a>
         </div>
       </section>
@@ -378,14 +442,17 @@
       <div class="sheet-scroll">
       <button id="clearCart" class="text-action clear-cart" type="button">Vaciar pedido</button>
       <div id="lines"></div>
+      <p id="cartEmptyPhrase" class="brand-context" hidden><span data-brand-phrase="empty" hidden></span></p>
       <div class="summary" id="summary"></div>
       <p class="notice" id="nudge"></p>
       <form id="checkout" novalidate>
+        <p id="checkoutTable" class="notice table-checkout" hidden></p>
+        <div class="order-honeypot" aria-hidden="true" inert><label>Deja este campo vacío <input id="orderWebsite" name="website" tabindex="-1" autocomplete="off"></label></div>
         <div class="field">
           <label for="name">¿A nombre de quién?</label
           ><input id="name" maxlength="60" autocomplete="name" />
         </div>
-        <div class="field">
+        <div class="field" id="phoneField">
           <label for="phone">Celular</label
           ><input
             id="phone"
@@ -395,7 +462,7 @@
             autocomplete="tel"
           />
         </div>
-        <div class="field">
+        <div class="field" id="deliveryField">
           <label for="delivery">¿Cómo lo quieres?</label
           ><select id="delivery">
             <option value="domicilio">Domicilio</option>
@@ -453,7 +520,7 @@
           <small id="cashChange" role="status" aria-live="polite"></small>
         </div>
         <div id="digital" class="paynote hide"></div>
-        <div class="field">
+        <div class="field" id="notesField">
           <label for="notes">Notas</label
           ><textarea
             id="notes"
@@ -474,9 +541,10 @@
         <button class="primary send" id="send" type="submit" form="checkout">
           Enviar pedido por WhatsApp ↗
         </button>
-        <p class="send-help">
+        <p class="send-help" id="checkoutHelp">
           WhatsApp abrirá el mensaje listo. Para enviarlo al negocio, toca Enviar dentro de WhatsApp.
         </p>
+        <p class="send-help checkout-loading-phrase" aria-hidden="true"><span data-brand-phrase="loading" hidden></span></p>
       </div>
     </aside>
     <dialog id="clearCartDialog" class="checkout-confirm" aria-labelledby="clearCartTitle">
@@ -490,18 +558,26 @@
     </dialog>
 
     <script defer src="./shared/daily-pricing.js"></script>
+    <script defer src="./shared/catalog.js"></script>
+    <script defer src="./shared/order-channels.js"></script>
     <script defer src="./pricing.js"></script>
     <script defer src="./shared/menu-schema.js"></script>
+    <script defer src="./shared/site-pages.js"></script>
     <script defer src="./shared/features.js"></script>
     <script defer src="./shared/whatsapp.js"></script>
     <script defer src="./shared/campaigns.js"></script>
+    <script defer src="./shared/brand-phrases.js"></script>
+    <script defer src="./brand-phrases.js"></script>
     <script defer src="./age-gate.js"></script>
     <script defer src="./client-sound.js"></script>
     <script defer src="./themes.js"></script>
     <script defer src="./christmas.js"></script>
     <script defer src="./drop-day.js"></script>
     <script defer src="./store-firebase.js"></script>
+    <script defer src="./order-mode.js"></script>
     <script defer src="./hero-scene.js"></script>
+    <script defer src="./site-navigation.js"></script>
+    <script defer src="./storefront-catalog.js"></script>
     <script defer src="./storefront.js"></script>
     <script defer src="./motion.js"></script>
     <script defer src="./delivery-location.js"></script>

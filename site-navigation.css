@@ -1,0 +1,170 @@
+.store-nav ul {
+  display: flex;
+  gap: .25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.store-nav a {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: .45rem clamp(.6rem, 1vw, 1rem);
+  border-radius: var(--bi-radius-control);
+  color: var(--bi-muted);
+  font-size: .83rem;
+  font-weight: 800;
+  line-height: 1.15;
+  text-align: center;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  transition: transform var(--bi-duration-press) var(--bi-ease-out);
+}
+
+.store-nav a::after {
+  position: absolute;
+  right: .65rem;
+  bottom: .2rem;
+  left: .65rem;
+  height: 2px;
+  border-radius: 8px;
+  background: var(--bi-ice);
+  box-shadow: 0 0 10px #5bc0eb6b;
+  content: "";
+  opacity: 0;
+  transform: scaleX(.45);
+  transition: opacity var(--bi-duration-press) var(--bi-ease-out),
+    transform var(--bi-duration-enter) var(--bi-ease-out);
+}
+
+.store-nav a[aria-current="page"] { color: var(--bi-ink); }
+.store-nav a[aria-current="page"]::after { opacity: 1; transform: none; }
+.store-nav a:active, .store-nav-toggle:active { transform: scale(.96); }
+.store-nav a:focus-visible, .store-nav-toggle:focus-visible {
+  outline: 2px solid var(--bi-frost);
+  outline-offset: 2px;
+}
+
+.store-nav-toggle {
+  flex: 0 0 44px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  transition: transform var(--bi-duration-press) var(--bi-ease-out);
+}
+.store-nav-toggle[aria-expanded="true"] {
+  border-color: var(--bi-ice);
+  color: var(--bi-frost);
+}
+#storeHeader .carttop { white-space: nowrap; }
+#storeHeader .carttop:disabled { cursor: default; opacity: .55; }
+
+[data-store-view], #homeFallback { min-height: min(34rem, 70svh); }
+[data-store-view="home"] { min-height: 0; }
+#catalogo, #sabores, #combosSection, #drinksSection, #orderHistory {
+  scroll-margin-top: calc(82px + var(--safe-t));
+}
+.store-route-loading { min-height: 48svh; padding-block: var(--bi-space-6); }
+.store-route-loading .skeleton-line { max-width: 14rem; }
+.store-page {
+  padding-top: clamp(1.75rem, 6vw, 3.5rem);
+  padding-bottom: var(--bi-space-6);
+}
+.store-page-title {
+  margin: 0 0 var(--bi-space-5);
+  color: var(--bi-ink);
+  font-size: clamp(2.4rem, 8vw, 4.35rem);
+  line-height: 1.04;
+  overflow-wrap: anywhere;
+}
+.store-page > .notice, .store-location {
+  padding: clamp(1rem, 3vw, 1.75rem);
+  border: 1px solid var(--bi-line);
+  border-radius: var(--bi-radius-card);
+  background: var(--bi-paper);
+}
+.store-locations {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  gap: var(--bi-space-3);
+}
+.store-location {
+  display: grid;
+  align-content: start;
+  gap: var(--bi-space-2);
+  color: var(--bi-muted);
+  overflow-wrap: anywhere;
+}
+.store-location h3 { margin: 0; color: var(--bi-ink); font-size: clamp(1.45rem, 4vw, 2rem); }
+.store-location p { margin: 0; }
+.store-location img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 2 / 1;
+  object-fit: cover;
+  margin-bottom: var(--bi-space-1);
+  border-radius: var(--bi-radius-control);
+}
+.store-location .location-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--bi-space-1);
+  margin-top: var(--bi-space-1);
+}
+.store-location a { width: fit-content; min-height: 44px; }
+#legacyLocation { max-width: 34rem; }
+
+@media (min-width: 940px) {
+  #storeHeader .brand { flex: 1 1 11rem; }
+  .store-nav li { max-width: 8rem; }
+  .store-nav a { height: 100%; }
+  #storeHeader .store-nav { margin-right: auto; }
+}
+
+@media (max-width: 939px) {
+  .store-nav {
+    position: absolute;
+    top: 100%;
+    right: max(.65rem, env(safe-area-inset-right, 0px));
+    left: max(.65rem, env(safe-area-inset-left, 0px));
+    max-width: 27rem;
+    margin-left: auto;
+    padding: var(--bi-space-1);
+    border: 1px solid var(--bi-line);
+    border-radius: 0 0 var(--bi-radius-card) var(--bi-radius-card);
+    background: var(--bi-paper);
+    box-shadow: var(--bi-shadow);
+    transform-origin: top right;
+    transition: transform var(--bi-duration-enter) var(--bi-ease-out),
+      opacity var(--bi-duration-enter) var(--bi-ease-out);
+  }
+  .store-nav[hidden] { opacity: 0; transform: translateY(-.35rem) scale(.985); }
+  .store-nav ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .store-nav a { background: var(--bi-night); }
+  @starting-style {
+    .store-nav:not([hidden]) { opacity: 0; transform: translateY(-.35rem) scale(.985); }
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .store-nav a:hover { background: var(--bi-surface); color: var(--bi-ink); }
+  .store-nav-toggle:hover { border-color: var(--bi-ice); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-store-view]:not([data-store-view="home"]):not([hidden]), #homeFallback:not([hidden]) {
+    animation: store-page-in var(--bi-duration-enter) var(--bi-ease-out) both;
+  }
+  @keyframes store-page-in {
+    from { opacity: .65; transform: translateY(6px); }
+    to { opacity: 1; transform: none; }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .store-nav, .store-nav a, .store-nav a::after, .store-nav-toggle { transition: none; }
+  .store-nav a:active, .store-nav-toggle:active { transform: none; }
+}

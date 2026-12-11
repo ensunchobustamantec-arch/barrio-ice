@@ -13,7 +13,8 @@
     const id = String(order?.id || "").slice(-6).toUpperCase();
     const name = order?.cliente?.nombre || "Cliente";
     const total = Number(order?.total || 0).toLocaleString("es-CO");
-    return "Pedido #" + id + " · " + name + " · $" + total;
+    const destination = root.BarrioChannels?.channel(order) === "local_qr" ? root.BarrioChannels.orderDestination(order) + " · " : "";
+    return "Pedido #" + id + " · " + destination + name + " · $" + total;
   }
   function host() {
     let node = document.getElementById("bi-x-admin-notices");
@@ -46,7 +47,7 @@
     window.setTimeout(() => item.remove(), 6500);
     pulse(order?.id);
     if (enabled()) {
-      root.BarrioIceFeatures?.play("ding", true);
+      if (options.playSound !== false) root.BarrioIceFeatures?.play("ding", true);
       root.BarrioIceFeatures?.vibrate(35);
       if (root.Notification?.permission === "granted") {
         try { new Notification("Pedido nuevo · Barrio Ice", { body: text(order) }); } catch {}

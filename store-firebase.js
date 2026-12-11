@@ -14,12 +14,13 @@ class Store {
         if (["localhost", "127.0.0.1"].includes(location.hostname))
           self.FIREBASE_APPCHECK_DEBUG_TOKEN = true;
         const AC = await import(b + "firebase-app-check.js");
-        AC.initializeAppCheck(app, {
+        const appCheck = AC.initializeAppCheck(app, {
           provider: new AC.ReCaptchaV3Provider(
             window.BarrioShared.APP_CHECK_SITE_KEY,
           ),
           isTokenAutoRefreshEnabled: true,
         });
+        this.appCheckHeader = async () => (await AC.getToken(appCheck)).token;
       }
       this.db = F.getFirestore(app);
       this.ref = F.doc(this.db, "tienda", "menu");
@@ -40,6 +41,17 @@ class Store {
   }
   time() {
     return this.F.serverTimestamp();
+  }
+  async createCatalogOrder(items, quote, customer, options = {}) {
+    const token = await this.appCheckHeader?.();
+    const response = await fetch("/api/catalog-order", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...(token ? { "X-Firebase-AppCheck": token } : {}) },
+      body: JSON.stringify({ items, quote, customer, ...options }),
+    });
+    const data = await response.json();
+    if (!response.ok) throw Object.assign(new Error(data.code), { code: data.code });
+    return data;
   }
   async createOrder(order) {
     const { doc, collection, writeBatch } = this.F;

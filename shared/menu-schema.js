@@ -178,14 +178,14 @@
     );
     menu.promoBanner = clean(menu.promoBanner || "", 180);
     menu.cat = (Array.isArray(menu.cat) ? menu.cat : []).map((flavor) => {
-      const adult = Boolean(flavor?.l ?? flavor?.adulto ?? false);
+      const adult = Boolean(flavor?.restringido_18 || flavor?.l || flavor?.adulto);
       return Object.assign({ active: true }, flavor, {
         l: adult,
         adulto: adult,
       });
     });
     menu.bebidas = (Array.isArray(menu.bebidas) ? menu.bebidas : []).map(
-      (drink) => Object.assign({ active: true, icon: "Vaso" }, drink),
+      (drink) => Object.assign({ active: true, icon: "Vaso" }, drink, { adulto: Boolean(drink?.restringido_18 || drink?.adulto) }),
     );
     menu.combos = (Array.isArray(menu.combos) ? menu.combos : []).map(
       (combo) =>
@@ -195,12 +195,13 @@
             p: (combo.items || []).reduce((sum, item) => sum + (+item.p || 0), 0),
           },
           combo,
+          { adulto: Boolean(combo?.restringido_18 || combo?.adulto) },
         ),
     );
     return menu;
   }
 
-  root.BarrioShared = {
+  const api = {
     SITE_URL,
     FIREBASE_CONFIG,
     ADMIN_UID,
@@ -214,4 +215,6 @@
     clean,
     fmt,
   };
-})(window);
+  if (typeof module === "object" && module.exports) module.exports = api;
+  else root.BarrioShared = api;
+})(typeof window === "undefined" ? globalThis : window);

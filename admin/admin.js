@@ -1,4 +1,5 @@
 const BarrioShared = window.BarrioShared;
+const Channels = window.BarrioChannels;
 const {
   FIREBASE_CONFIG,
   ADMIN_UID,
@@ -21,23 +22,30 @@ const firestoreId = () => {
 const days = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
 const dayNames = days;
 const weekdayKeys = days;
-const orderStates = ["Nuevo", "Preparando", "Listo", "En camino", "Entregado", "Cancelado"];
+const orderStates = ["Nuevo", "Preparando", "Listo", "En camino", "Entregado", "Pagado", "Cancelado"];
 const adminState = {
   tab: location.hash === "#orders" ? "orders" : "today",
   from: dateKey(),
   to: dateKey(),
   status: "",
+  channel: "",
+  statsChannel: "",
   search: "",
   period: "today",
+  todayChannel: "",
   statsPeriod: "today",
 };
 let menu = BarrioShared.mergeMenu();
 let orders = [];
+let kitchenOrders = [];
+let unsubscribeKitchen = null;
+let kitchenLoaded = false;
 let seen = new Set();
 let admin = false;
 let selectedDay = now().getDay();
 let store = null;
 let menuDocumentExists = false;
+let menuLoaded = false;
 let audio = null;
 let unsubscribeOrders = null;
 let unsubscribeMenu = null;
@@ -96,7 +104,7 @@ function openNow() {
   );
 }
 function sold(name) {
-  return (menu.agotados?.[now().getDay()] || []).includes(name);
+  return flavor(name)?.soldOut === true || (menu.agotados?.[now().getDay()] || []).includes(name);
 }
 function allTodayFlavors() {
   return (menu.dias?.[now().getDay()] || [])
@@ -190,6 +198,11 @@ function beep() {
     return date.getTime();
   }
   function publicTracking(order, estado = order.estado || "Nuevo") {
+    const type = Channels.channel(order);
+    if (type === "local_qr") return {
+      estado, tipo: type, fecha: order.fecha || "", creadoEn: order.creadoEn || store.time(),
+      mesa: { label: order.mesa?.label || "", kind: order.mesa?.kind || "mesa" },
+    };
     return {
       estado,
       tipo: order.entrega?.tipo === "domicilio" ? "domicilio" : "recoger",
@@ -210,6 +223,7 @@ function beep() {
       Listo: "Tu pedido ya está listo para recoger",
       "En camino": "Tu pedido va en camino",
       Entregado: "Tu pedido fue entregado. Gracias por comprar en Barrio Ice",
+      Pagado: "Confirmamos el pago de tu pedido",
       Cancelado: "Necesitamos hablar contigo sobre la cancelación de tu pedido",
     };
     return (
@@ -222,7 +236,7 @@ function beep() {
       ". Total: " +
       fmt(order.total) +
       (order.entrega?.tipo === "domicilio"
-        ? ". El domicilio se paga aparte."
+        ? (order.zonaDomicilio !== undefined || Number(order.domicilio) > 0 ? ". Domicilio incluido." : ". Confirma la tarifa de domicilio con la tienda.")
         : ".") +
       " Gracias por elegir Barrio Ice."
     );
@@ -239,10 +253,13 @@ function beep() {
   async function setOrderStatus(id, status) {
     if (!store?.ready) return;
     const order = orders.find((item) => item.id === id);
+    if (!order || !Channels.statusOptions(order).includes(status) || order.estado === status) return;
     const feedback = $("orderStatusFeedback");
     if (feedback) feedback.textContent = "Guardando estado…";
     try {
-      const result = await store.update(
+      const fromTable = Channels.channel(order) === "local_qr";
+      if (fromTable) await store.updateKitchen(id, status);
+      const result = fromTable ? { tracking: true } : await store.update(
         id,
         { estado: status, status: status === "Nuevo" ? "Recibido" : status, actualizadoEn: store.time(), statusUpdatedAt: store.time() },
         order,
@@ -259,11 +276,12 @@ function beep() {
   }
   function orderAudit(order) {
     const warnings = [];
+    const fee = Number(order.domicilio || 0);
     const paidLines = (order.items || []).filter((item) => item.regalo !== true);
     const paidTotal = paidLines.reduce((sum, item) => sum + Number(item.p || 0) * Number(item.q || 0), 0);
     if (
-      paidTotal !== Number(order.total || 0) ||
-      Number(order.subtotal || 0) !== Number(order.total || 0) + Number(order.descuento || 0)
+      paidTotal + fee !== Number(order.total || 0) ||
+      Number(order.subtotal || 0) + fee !== Number(order.total || 0) + Number(order.descuento || 0)
     )
       warnings.push("Total no cuadra con los productos y la promo");
 
@@ -350,7 +368,7 @@ function beep() {
       .totals{width:min(100%,320px);margin:18px 0 0 auto}.total-row{display:flex;justify-content:space-between;gap:16px;padding:5px 0}.grand{margin-top:7px;border-top:2px solid var(--ink);padding-top:12px;font-size:21px;font-weight:900}.notice{margin-top:18px;border-radius:14px;padding:12px 15px;background:var(--mist);color:#194456}.notes{margin-top:18px;border-left:4px solid var(--ice);padding:10px 14px;background:#f6fbfd}.footer{margin-top:22px;color:var(--muted);font-size:12px;text-align:center}.actions{display:flex;justify-content:center;gap:10px;margin:20px auto 0}.actions button{min-height:46px;border:0;border-radius:12px;padding:0 20px;background:var(--ice);color:white;font:inherit;font-weight:800;cursor:pointer}.actions .close{background:#e5eef2;color:var(--ink)}
       @media(max-width:520px){body{padding:10px}.ticket{border-radius:18px}.brand{padding:18px}.content{padding:22px 18px}.details{grid-template-columns:1fr}.actions{position:sticky;bottom:8px}.actions button{flex:1}}
       @media print{@page{size:auto;margin:12mm}body{padding:0;background:#fff}.ticket{width:100%;border:1px solid var(--line);border-radius:0;box-shadow:none}.brand{-webkit-print-color-adjust:exact;print-color-adjust:exact}.actions{display:none}.content{padding:18px 22px}.item{break-inside:avoid}}
-      </style></head><body><article class="ticket"><header class="brand"><img src="/assets/brand/logo-mark-light.webp" alt=""><div><strong>BARRIO ICE</strong><small>COLD FLOW · MONTERÍA</small></div></header><main class="content"><div class="eyebrow">Comanda de preparación</div><div class="heading"><h1>Pedido recibido</h1><span class="number">#${esc(String(id).slice(-6).toUpperCase())}</span></div><section class="details"><div class="detail"><span>Cliente</span><b>${esc(order.cliente?.nombre || "")}</b></div><div class="detail"><span>Fecha</span><b>${esc(orderDate(order))}</b></div><div class="detail"><span>Celular</span><b>${esc(order.cliente?.celular || "")}</b></div><div class="detail"><span>Entrega</span><b>${order.entrega?.tipo === "domicilio" ? "Domicilio" : "Recoger en el local"}</b></div>${address}<div class="detail"><span>Pago</span><b>${payment}</b></div></section><section class="items">${rows || "<p>Sin productos</p>"}</section><section class="totals"><div class="total-row"><span>Subtotal</span><b>${esc(fmt(order.subtotal ?? order.total))}</b></div>${order.descuento ? `<div class="total-row"><span>Descuento${order.promo ? " · " + esc(order.promo) : ""}</span><b>−${esc(fmt(order.descuento))}</b></div>` : ""}<div class="total-row grand"><span>Total</span><b>${esc(fmt(order.total))}</b></div></section>${order.entrega?.tipo === "domicilio" ? '<div class="notice">El domicilio se cobra aparte.</div>' : ""}${order.notas ? `<div class="notes"><b>Nota del cliente</b><br>${esc(order.notas)}</div>` : ""}<p class="footer">Seguimiento: ${esc(trackUrl(id))}<br>BARRIO ICE · COLD FLOW · MONTERÍA</p><p id="printFallback" class="footer" role="status"></p><div class="actions"><button id="printOrder" type="button">Imprimir comanda</button><button class="close" id="closeTicket" type="button">Cerrar</button></div></main></article></body></html>`;
+      </style></head><body><article class="ticket"><header class="brand"><img src="/assets/brand/logo-mark-light.webp" alt=""><div><strong>BARRIO ICE</strong><small>COLD FLOW · MONTERÍA</small></div></header><main class="content"><div class="eyebrow">Comanda de preparación</div><div class="heading"><h1>Pedido recibido</h1><span class="number">#${esc(String(id).slice(-6).toUpperCase())}</span></div><section class="details"><div class="detail"><span>Cliente</span><b>${esc(order.cliente?.nombre || "")}</b></div><div class="detail"><span>Fecha</span><b>${esc(orderDate(order))}</b></div>${order.cliente?.celular ? '<div class="detail"><span>Celular</span><b>' + esc(order.cliente.celular) + "</b></div>" : ""}<div class="detail"><span>Entrega</span><b>${esc(Channels.orderDestination(order))}</b></div>${address}<div class="detail"><span>Pago</span><b>${payment}</b></div></section><section class="items">${rows || "<p>Sin productos</p>"}</section><section class="totals"><div class="total-row"><span>Subtotal</span><b>${esc(fmt(order.subtotal ?? order.total))}</b></div>${order.descuento ? `<div class="total-row"><span>Descuento${order.promo ? " · " + esc(order.promo) : ""}</span><b>−${esc(fmt(order.descuento))}</b></div>` : ""}<div class="total-row grand"><span>Total</span><b>${esc(fmt(order.total))}</b></div></section>${Channels.channel(order) === "domicilio" ? '<div class="notice">' + deliveryCopy(order) + "</div>" : ""}${order.notas ? `<div class="notes"><b>Nota del cliente</b><br>${esc(order.notas)}</div>` : ""}<p class="footer">Seguimiento: ${esc(trackUrl(id))}<br>BARRIO ICE · COLD FLOW · MONTERÍA</p><p id="printFallback" class="footer" role="status"></p><div class="actions"><button id="printOrder" type="button">Imprimir comanda</button><button class="close" id="closeTicket" type="button">Cerrar</button></div></main></article></body></html>`;
     popup.document.open();
     popup.document.write(markup);
     popup.document.close();
@@ -405,14 +423,24 @@ function beep() {
     if (period === "all") adminState.from = adminState.to = "";
     ordersView();
   }
+  function channelSelect(id, selected, includeCounter = true) {
+    return '<select id="' + id + '" aria-label="Canal del pedido"><option value="">Todos los canales</option>' +
+      Object.entries(Channels.LABELS).filter(([key]) => includeCounter || key !== "mostrador").map(([key, label]) =>
+        '<option value="' + key + '"' + (selected === key ? " selected" : "") + ">" + esc(label) + "</option>").join("") + "</select>";
+  }
+  function deliveryCopy(order) {
+    return order.zonaDomicilio !== undefined || Number(order.domicilio) > 0
+      ? "Domicilio incluido · " + fmt(order.domicilio) : "Domicilio por confirmar con el negocio.";
+  }
   function orderMatches(order) {
     const date = orderDate(order);
     if (adminState.from && date < adminState.from) return false;
     if (adminState.to && date > adminState.to) return false;
     if (adminState.status && order.estado !== adminState.status) return false;
+    if (adminState.channel && Channels.channel(order) !== adminState.channel) return false;
     if (adminState.search) {
       const value = adminState.search.toLowerCase();
-      const haystack = [order.cliente?.nombre, order.cliente?.celular, order.id]
+      const haystack = [order.cliente?.nombre, order.cliente?.celular, Channels.orderDestination(order), order.id]
         .join(" ")
         .toLowerCase();
       if (!haystack.includes(value)) return false;
@@ -460,7 +488,7 @@ function beep() {
             "</option>",
         )
         .join("") +
-      '</select><input id="orderSearch" type="search" placeholder="Nombre o celular" value="' +
+      '</select>' + channelSelect("orderChannel", adminState.channel, false) + '<input id="orderSearch" type="search" placeholder="Nombre, celular o mesa" value="' +
       filterValue(adminState.search) +
       '"></div><div class="toolbar"><strong>' +
       list.length +
@@ -470,12 +498,12 @@ function beep() {
       String(audio?.state === "running") +
       '">' +
       (audio?.state === "running" ? String.fromCodePoint(0x1f514) + " Avisos activos" : String.fromCodePoint(0x1f514) + " Activar avisos") +
-      '</button><button class="primary" id="xlsx" title="Descarga el historial completo, aunque no esté cargado en pantalla.">Exportar Excel completo</button><span class="saved" id="xlsxFeedback" role="status" aria-live="polite"></span><span class="saved" id="orderStatusFeedback" role="status" aria-live="polite"></span></div><div class="orders">' +
+      '</button><button class="primary" id="xlsx" title="Descarga el historial de los canales seleccionados.">' + (adminState.channel ? "Exportar Excel del canal" : "Exportar Excel completo") + '</button><span class="saved" id="xlsxFeedback" role="status" aria-live="polite"></span><span class="saved" id="orderStatusFeedback" role="status" aria-live="polite"></span></div><div class="orders">' +
       (list.length
         ? list
             .map((order) => {
               const warnings = orderAudit(order);
-              const options = orderStates
+              const options = Channels.statusOptions(order)
                 .map(
                   (state) =>
                     "<option " +
@@ -488,22 +516,22 @@ function beep() {
               return (
                 '<article class="order" data-order-id="' +
                 esc(order.id) +
-                '"><div class="order-top"><div><label class="order-select"><input type="checkbox" aria-label="Seleccionar pedido" data-order-select="' +
+                '" data-channel="' + Channels.channel(order) + '"><div class="order-top"><div><label class="order-select"><input type="checkbox" aria-label="Seleccionar pedido" data-order-select="' +
                 esc(order.id) +
                 '"></label><h3>' +
-                esc(order.cliente?.nombre || "Cliente") + "<small>+" + esc(normalizeClientPhone(order.cliente?.celular).replace(/^(57)(\d{3})(\d{3})(\d{4})$/, "$1 $2 $3 $4")) + "</small>" +
+                esc(order.cliente?.nombre || "Cliente") + (order.cliente?.celular ? "<small>+" + esc(normalizeClientPhone(order.cliente.celular).replace(/^(57)(\d{3})(\d{3})(\d{4})$/, "$1 $2 $3 $4")) + "</small>" : "") +
                 (order.estado === "Nuevo"
                   ? ' <span class="new">NUEVO</span>'
                   : "") +
                 "</h3><p>" +
                 esc(orderTime(order.creadoEn)) +
                 " · " +
-                esc(order.entrega?.tipo || "recoger") +
+                '<span class="order-channel">' + esc(Channels.orderDestination(order)) + '</span>' +
                 " · " +
                 esc(order.pago || "") +
                 '</p><p class="order-line">' +
                 esc(linesText(order)) +
-                "</p><p>Domicilio: se paga aparte.</p><b>" +
+                "</p>" + (Channels.channel(order) === "domicilio" ? '<p>' + deliveryCopy(order) + '</p>' : '') + "<b>" +
                 fmt(order.total) +
                 '</b>' +
                 (warnings.length
@@ -515,9 +543,9 @@ function beep() {
                 esc(order.id) +
                 '" aria-label="Cambiar estado">' +
                 options +
-                '</select></div><div class="admin-actions"><a class="secondary" href="' +
-                esc(orderContactLink(order)) +
-                '" target="_blank" rel="noopener">Responder por WhatsApp</a><button class="secondary" data-print="' +
+                '</select></div><div class="admin-actions">' +
+                (order.cliente?.celular ? '<a class="secondary" href="' + esc(orderContactLink(order)) +
+                  '" target="_blank" rel="noopener">Responder por WhatsApp</a>' : '') + '<button class="secondary" data-print="' +
                 esc(order.id) +
                 '">Imprimir comanda</button><button class="secondary danger-action" data-delete-order="' +
                 esc(order.id) +
@@ -541,6 +569,7 @@ function beep() {
       adminState.status = event.target.value;
       ordersView();
     };
+    $("orderChannel").onchange = (event) => { adminState.channel = event.target.value; ordersView(); };
     $("orderSearch").oninput = (event) => {
       adminState.search = clean(event.target.value, 80);
       const start = event.target.selectionStart;
@@ -735,7 +764,8 @@ function beep() {
   }
   function statsView() {
     const dates = periodDates(adminState.statsPeriod);
-    const combined = orders.concat(localSales);
+    const combined = orders.concat(localSales).filter((order) =>
+      !adminState.statsChannel || Channels.channel(order) === adminState.statsChannel);
     const current = BarrioStats.aggregate(
       combined.filter((order) => between(order, dates.from, dates.to)), { dateKey: dateKey() },
     );
@@ -771,7 +801,7 @@ function beep() {
       esc(dates.from) +
       '"><input id="statsTo" type="date" value="' +
       esc(dates.to) +
-      '"></div><div class="metrics"><div class="metric"><b>' +
+      '">' + channelSelect("statsChannel", adminState.statsChannel) + '</div><div class="metrics"><div class="metric"><b>' +
       fmt(current.total) +
       "</b><span>VENTAS · " +
       current.n +
@@ -789,7 +819,9 @@ function beep() {
       current.dom +
       '</b><span>PEDIDOS A DOMICILIO</span></div><div class="metric"><b>' +
       current.pickup +
-      '</b><span>PEDIDOS PARA RECOGER</span></div></div><p class="notice">Comparado con el periodo anterior: ' +
+      '</b><span>PEDIDOS PARA RECOGER</span></div><div class="metric"><b>' +
+      current.tables +
+      '</b><span>PEDIDOS DE MESA</span></div></div><p class="notice">Comparado con el periodo anterior: ' +
       (comparison >= 0 ? "+" : "−") +
       fmt(Math.abs(comparison)) +
       ' en ventas. El cálculo usa pedidos únicos, excluye cancelados y toma las fechas de Colombia.</p></article><div class="chart-grid"><article class="card"><h3>Granizados pagados por sabor</h3>' +
@@ -800,6 +832,8 @@ function beep() {
       barRows(current.sizes) +
       '<h3 style="margin-top:16px">Ventas por método de pago</h3>' +
       barRows(current.pay, true) +
+      '<h3 style="margin-top:16px">Ventas por canal</h3>' +
+      barRows(Object.fromEntries(Object.entries(current.channels).map(([key, value]) => [Channels.LABELS[key], value])), true) +
       '</article><article class="card"><h3>Ventas por día de semana</h3>' +
       barRows(current.weekdays, true) +
       '</article><article class="card"><h3>Pedidos por hora</h3>' +
@@ -810,6 +844,7 @@ function beep() {
       adminState.statsPeriod = "custom";
       statsView();
     };
+    $("statsChannel").onchange = (event) => { adminState.statsChannel = event.target.value; statsView(); };
     $("statsTo").onchange = (event) => {
       adminState.to = event.target.value;
       adminState.statsPeriod = "custom";
@@ -851,12 +886,16 @@ function beep() {
         old = item?.n,
         name = clean(input.value, 30);
       if (!item) return;
-      if (old && name && old !== name)
+      if (old && name && old !== name) {
         Object.keys(menu.dias || {}).forEach((day) => {
           menu.dias[day] = (menu.dias[day] || []).map((value) =>
             value === old ? name : value,
           );
         });
+        Object.keys(menu.agotados || {}).forEach((day) => {
+          menu.agotados[day] = (menu.agotados[day] || []).map((value) => value === old ? name : value);
+        });
+      }
       item.n = name || old;
     });
     document.querySelectorAll("[data-cat-cup-style]").forEach((input) => {
@@ -865,7 +904,7 @@ function beep() {
     });
     document.querySelectorAll("[data-cat-adult]").forEach((input) => {
       const item = menu.cat[+input.dataset.catAdult];
-      if (item) item.l = item.adulto = input.checked;
+      if (item) item.l = item.adulto = item.restringido_18 = input.checked;
     });
     document.querySelectorAll("[data-cat-active]").forEach((input) => {
       const item = menu.cat[+input.dataset.catActive];
@@ -889,7 +928,8 @@ function beep() {
   async function saveMenu(noteId) {
     syncCatalogFromControls();
     try {
-      await store.save(menu);
+      const field = { todaySaved: "agotados", menuSaved: "dias" }[noteId] || "";
+      await store.save(menu, field);
       welcomeNotice("Cambios guardados correctamente.", true);
       render();
       adminRender();
@@ -903,7 +943,9 @@ function beep() {
       );
       saveNotice(
         $(noteId),
-        "No se pudo guardar. Revisa la conexión e inténtalo de nuevo.",
+        error?.code === "catalog-conflict"
+          ? "La carta cambió en otra sesión. Vuelve a abrir el panel antes de guardar."
+          : "No se pudo guardar. Revisa la conexión e inténtalo de nuevo.",
         false,
       );
       return false;
@@ -1010,10 +1052,7 @@ function beep() {
           '">Eliminar</button></div>',
       )
       .join("");
-    $("adminView").innerHTML =
-      '<div class="admin-grid"><article class="card"><h2>Catálogo de sabores</h2><p>Edita nombre, color, edad mínima y disponibilidad.</p><div class="table-like">' +
-      catalog +
-      '</div><div class="row"><div class="field"><label for="newFlavorName">Nuevo sabor</label><input id="newFlavorName" maxlength="30"></div><div class="field"><label for="newFlavorColor">Color</label><input id="newFlavorColor" type="color" value="#5bc0eb"></div><div class="field"><label for="newFlavorCupStyle">Estilo del vaso</label><select id="newFlavorCupStyle"><option value="white">Blanco</option><option value="black">Negro Venom</option></select></div><label class="check"><input id="newFlavorAdult" type="checkbox"> +18</label><button class="secondary" id="addFlavorV4">Agregar</button></div></article><article class="card"><h2>Sabores por día</h2><div class="daypick">' +
+    const dailyCard = '<article class="card"><h2>Sabores por día</h2><div class="daypick">' +
       [1, 2, 3, 4, 5, 6, 0]
         .map(
           (day) =>
@@ -1045,11 +1084,43 @@ function beep() {
         .filter((day) => day !== selectedDay)
         .map((day) => '<option value="' + day + '">' + days[day] + "</option>")
         .join("") +
-      '</select></div><button class="secondary" id="copyDay">Copiar</button><button class="secondary" id="repeatYesterday">Repetir ayer</button></div><div class="save"><button class="primary" id="saveDayMenu">Guardar sabores</button><span class="saved" id="menuSaved"></span></div></article><article class="card"><h2>Precios</h2><div id="biXDailyPricing"></div></article><article class="card"><h2>Bebidas</h2><div class="table-like">' +
+      '</select></div><button class="secondary" id="copyDay">Copiar</button><button class="secondary" id="repeatYesterday">Repetir ayer</button></div><div class="save"><button class="primary" id="saveDayMenu">Guardar sabores</button><span class="saved" id="menuSaved"></span></div></article>';
+    $("adminView").innerHTML =
+      '<div class="admin-grid"><article class="card"><h2>Carta y presentaciones</h2><p>Organiza categorías y productos, y asigna un precio a cada presentación.</p><button class="primary" type="button" id="editCatalogV3">Editar carta</button></article>' +
+      (menu.catalogRevision
+        ? dailyCard + '<article class="card"><h2>Precios por día</h2><div id="biXDailyPricing"></div></article></div>'
+        : '<article class="card"><h2>Catálogo de sabores</h2><p>Edita nombre, color, edad mínima y disponibilidad.</p><div class="table-like">' +
+      catalog +
+      '</div><div class="row"><div class="field"><label for="newFlavorName">Nuevo sabor</label><input id="newFlavorName" maxlength="30"></div><div class="field"><label for="newFlavorColor">Color</label><input id="newFlavorColor" type="color" value="#5bc0eb"></div><div class="field"><label for="newFlavorCupStyle">Estilo del vaso</label><select id="newFlavorCupStyle"><option value="white">Blanco</option><option value="black">Negro Venom</option></select></div><label class="check"><input id="newFlavorAdult" type="checkbox"> +18</label><button class="secondary" id="addFlavorV4">Agregar</button></div></article>' + dailyCard + '<article class="card"><h2>Precios</h2><div id="biXDailyPricing"></div></article><article class="card"><h2>Bebidas</h2><div class="table-like">' +
       drinks +
       '</div><div class="row"><div class="field"><label for="newDrinkName">Nueva bebida</label><input id="newDrinkName"></div><div class="field"><label for="newDrinkPrice">Precio</label><input id="newDrinkPrice" type="number" min="0"></div><button class="secondary" id="addDrinkV4">Agregar bebida</button></div><h2 style="margin-top:22px">Combos</h2><div class="table-like">' +
       combos +
-      '</div><div class="form-grid"><div class="field"><label for="newComboName">Nombre del combo</label><input id="newComboName"></div><div class="field"><label for="newComboDescription">Descripción</label><input id="newComboDescription"></div><div class="field"><label for="newComboPrice">Precio</label><input id="newComboPrice" type="number" min="0"></div></div><button class="secondary" id="addComboV4">Agregar combo</button></article></div>';
+      '</div><div class="form-grid"><div class="field"><label for="newComboName">Nombre del combo</label><input id="newComboName"></div><div class="field"><label for="newComboDescription">Descripción</label><input id="newComboDescription"></div><div class="field"><label for="newComboPrice">Precio</label><input id="newComboPrice" type="number" min="0"></div></div><button class="secondary" id="addComboV4">Agregar combo</button></article></div>');
+    $("editCatalogV3").disabled = !menuLoaded;
+    $("editCatalogV3").onclick = () => {
+      if (session.role !== "owner") return;
+      window.BarrioCatalogEditor.open(menu, async (data, expected) => {
+        const revision = await store.saveCatalog(data, expected);
+        menu = BarrioShared.mergeMenu({ ...menu, ...data, catalogRevision: revision });
+        if (adminState.tab === "menu") menuView();
+        return { menu, revisionKey: window.BarrioCatalog.revisionKey(menu) };
+      }, firestoreId);
+    };
+    if (menu.catalogRevision) {
+      window.BarrioDailyPricingEditor.mount($("biXDailyPricing"), { menu, onSave: async (dailyPricing, half) => {
+        const previous = menu.dailyPricing, previousHalf = menu.mitadMitad;
+        menu.dailyPricing = dailyPricing;
+        menu.mitadMitad = half;
+        const saved = await saveMenu("priceSaved");
+        if (!saved) {
+          if (previous === undefined) delete menu.dailyPricing;
+          else menu.dailyPricing = previous;
+          menu.mitadMitad = previousHalf;
+        }
+        return saved;
+      } });
+      return;
+    }
     const catalogCard = [...document.querySelectorAll("#adminView .card")].find(
       (card) => card.querySelector("#newFlavorName"),
     );
@@ -1102,8 +1173,7 @@ function beep() {
       document.querySelectorAll("[data-cat-adult]").forEach((input) => {
         const item = menu.cat[+input.dataset.catAdult];
         if (item) {
-          item.l = input.checked;
-          item.adulto = input.checked;
+          item.l = item.adulto = item.restringido_18 = input.checked;
         }
       });
       document.querySelectorAll("[data-cat-active]").forEach((input) => {
@@ -1187,7 +1257,7 @@ function beep() {
       })
       .join("");
     $("adminView").innerHTML =
-      '<div class="admin-grid"><article class="card"><h2>Horario por día</h2><p>El cambio de horario se aplica con la hora de Colombia.</p><div class="table-like">' +
+      '<div class="admin-grid"><article class="card"><h2>Mesas y domicilios</h2><p>Crea códigos QR para el local y define las tarifas de entrega.</p><button id="editOrderSettings" class="primary" type="button">Editar mesas y domicilios</button></article><article class="card"><h2>Navegación y sedes</h2><p>Edita las pestañas de la tienda y publica la información de tus locales.</p><button id="editSitePages" class="primary" type="button">Editar navegación y sedes</button></article><article class="card"><h2>Horario por día</h2><p>El cambio de horario se aplica con la hora de Colombia.</p><div class="table-like">' +
       schedule +
       '</div><div class="field"><label for="storeMode">Estado de apertura</label><select id="storeMode"><option value="horario" ' +
       (storeMode === "horario" ? "selected" : "") +
@@ -1211,10 +1281,49 @@ function beep() {
       esc(menu.promoBanner || "") +
       '</textarea></div><div class="field"><label>Mensaje de tienda cerrada</label><textarea id="closedSetting" maxlength="180">' +
       esc(menu.closedMessage || "") +
-      '</textarea></div><div class="notice">Domicilio: se paga aparte. No se suma al total.</div><div class="save"><button class="primary" id="saveSettingsV4">Guardar ajustes</button><span id="settingsSaved" class="saved"></span></div></article>' + featureCard + '<article class="card"><h2>Mantenimiento</h2><p>Completa el seguimiento público de pedidos de los últimos 7 días que no tengan documento.</p><div class="admin-actions"><button class="secondary" id="repairTrackingV4">Reparar seguimiento de pedidos recientes</button><span id="trackingRepairResult" class="saved" role="status"></span></div></article><article class="card diagnostics" id="diagnosticsCard"><h2>Diagnóstico</h2><p>Estado actual del menú y la conexión.</p><ul class="diagnostic-list">' +
+      '</textarea></div><div class="save"><button class="primary" id="saveSettingsV4">Guardar ajustes</button><span id="settingsSaved" class="saved"></span></div></article><article class="card"><h2>Eventos y promos temporales</h2><p>Programa publicaciones para Eventos y el inicio de la tienda.</p><button id="editCampaigns" class="primary" type="button">Editar eventos y promos</button></article><article class="card"><h2>Frases del barrio</h2><p>Elige los textos que rotan en la tienda y dónde aparecen.</p><button id="editBrandPhrases" class="primary" type="button">Editar frases</button></article>' + featureCard + '<article class="card"><h2>Mantenimiento</h2><p>Completa el seguimiento público de pedidos de los últimos 7 días que no tengan documento.</p><div class="admin-actions"><button class="secondary" id="repairTrackingV4">Reparar seguimiento de pedidos recientes</button><span id="trackingRepairResult" class="saved" role="status"></span></div></article><article class="card diagnostics" id="diagnosticsCard"><h2>Diagnóstico</h2><p>Estado actual del menú y la conexión.</p><ul class="diagnostic-list">' +
       diagnosticsMarkup() +
       "</ul></article></div>";
     showPanelVersion();
+    $("editOrderSettings").disabled = !menuLoaded;
+    $("editOrderSettings").onclick = () => {
+      if (session.role !== "owner") return;
+      window.BarrioOrderSettings.open(menu, {
+        readTables: store.readTables,
+        saveTables: store.saveTables,
+        saveDelivery: async (pricing, expected) => {
+          const revision = await store.saveDelivery(pricing, expected);
+          menu = BarrioShared.mergeMenu({ ...menu, deliveryPricing: pricing, deliveryRevision: revision });
+          return revision;
+        },
+      });
+    };
+    $("editCampaigns").disabled = !menuLoaded;
+    $("editCampaigns").onclick = () => {
+      if (session.role !== "owner") return;
+      window.BarrioCampaignEditor.open(() => menu, async (campaigns, expected) => {
+        const campaignRevision = await store.saveCampaigns(campaigns, expected);
+        menu = BarrioShared.mergeMenu({ ...menu, campaigns, campaignRevision });
+        return campaignRevision;
+      }, firestoreId);
+    };
+    $("editBrandPhrases").disabled = !menuLoaded;
+    $("editBrandPhrases").onclick = () => {
+      if (session.role !== "owner") return;
+      window.BarrioPhraseEditor.open(menu, async (brandPhrases, expected) => {
+        const brandPhrasesRevision = await store.saveBrandPhrases(brandPhrases, expected);
+        menu = BarrioShared.mergeMenu({ ...menu, brandPhrases, brandPhrasesRevision });
+        return brandPhrasesRevision;
+      }, firestoreId);
+    };
+    $("editSitePages").disabled = !menuLoaded;
+    $("editSitePages").onclick = () => {
+      if (session.role !== "owner") return;
+      window.BarrioSiteEditor.open(menu, async (changes) => {
+        await store.saveSitePages(changes);
+        menu = BarrioShared.mergeMenu({ ...menu, ...changes });
+      }, firestoreId);
+    };
     $("allowNotifications").onclick = async () => {
       const result = $("notificationSaved");
       if (!window.Notification) { result.textContent = "Este navegador no admite avisos."; return; }
@@ -1283,7 +1392,7 @@ function beep() {
     );
     const current = BarrioStats.aggregate(todayOrders.concat(localSales.filter(
       (sale) => orderDate(sale) === dateKey(),
-    )), { dateKey: dateKey() });
+    )).filter((order) => !adminState.todayChannel || Channels.channel(order) === adminState.todayChannel), { dateKey: dateKey() });
     const flavors = names
       .map(
         (name) =>
@@ -1325,13 +1434,13 @@ function beep() {
             "</p>",
         )
         .join("") || '<p class="notice">No hay pedidos nuevos.</p>') +
-      '</article><article class="card day-sales-card"><h2>Ventas del día</h2><div class="metrics"><div class="metric"><b>' +
+      '</article><article class="card day-sales-card"><h2>Ventas del día</h2>' + channelSelect("todayChannel", adminState.todayChannel) + '<div class="metrics"><div class="metric"><b>' +
       fmt(current.total) +
       '</b><span>VENTAS</span></div><div class="metric"><b>' +
       current.n +
       '</b><span>PEDIDOS</span></div><div class="metric"><b>' +
       fmt(current.cash) +
-      '</b><span>EFECTIVO ESPERADO</span></div></div><p class="notice">Domicilio se paga aparte.</p></article></div>';
+      '</b><span>EFECTIVO ESPERADO</span></div></div></article></div>';
     const statusCopy =
       $("storeSwitch")?.parentElement.querySelector("p:last-child");
     if (statusCopy) {
@@ -1345,10 +1454,11 @@ function beep() {
           (hours.cierra || hours.close || "22:00")
         : menu.closedMessage;
     }
+    $("todayChannel").onchange = (event) => { adminState.todayChannel = event.target.value; todayView(); };
     $("storeSwitch").onclick = async () => {
       menu.aperturaManual = openNow() ? "cerrada" : "abierta";
       menu.cerradaManual = menu.aperturaManual === "cerrada";
-      await saveMenu("todaySaved");
+      await saveMenu("storeStatusSaved");
     };
     $("editTodayFlavors").onclick = () => {
       selectedDay = day;
@@ -1386,6 +1496,11 @@ function beep() {
       );
     if (adminState.tab === "today") todayView();
     if (adminState.tab === "orders") ordersView();
+    if (adminState.tab === "kitchen") window.BarrioKitchen.render(view, kitchenOrders, store.updateKitchen, () => {
+      activateSound();
+      const button = $("kitchenSound");
+      if (button) button.textContent = "Avisos activos";
+    });
     if (adminState.tab === "menu") menuView();
     if (adminState.tab === "pos") window.BarrioPos?.render?.({
       menu,
@@ -1425,7 +1540,8 @@ function beep() {
       (Array.isArray(source) ? source : []).forEach((order) => {
         if (order?.id) uniqueOrders.set(order.id, order);
       });
-      const selected = [...uniqueOrders.values()].sort(
+      const selectedChannel = adminState.channel;
+      const selected = [...uniqueOrders.values()].filter((order) => !selectedChannel || Channels.channel(order) === selectedChannel).sort(
         (left, right) => orderCreatedAt(left) - orderCreatedAt(right),
       );
       if (button) button.textContent = "Armando Excel…";
@@ -1484,10 +1600,10 @@ function beep() {
       );
 
       const orderRows = [[
-        "N.º pedido", "Fecha", "Hora", "Cliente", "Celular", "Entrega",
+        "N.º pedido", "Fecha", "Hora", "Cliente", "Celular", "Canal", "Mesa / zona",
         "Dirección", "Referencia", "Método de pago", "Estado",
         "Granizados pagados", "Granizados de regalo", "Subtotal",
-        "Descuento promo", "Total", "Notas",
+        "Descuento promo", "Tarifa de domicilio", "Total", "Notas",
       ]];
       const detailRows = [[
         "N.º pedido", "Fecha", "Producto", "Sabor(es)", "Tamaño",
@@ -1498,6 +1614,7 @@ function beep() {
       const paymentTotals = new Map();
       const dailyTotals = new Map();
       const stateTotals = new Map();
+      const channelTotals = new Map();
       const weekdayTotals = new Map();
       const hourTotals = new Map();
 
@@ -1516,7 +1633,8 @@ function beep() {
           excelTime(timeOf(order)),
           order.cliente?.nombre || "",
           order.cliente?.celular || "",
-          order.entrega?.tipo === "domicilio" ? "Domicilio" : "Recoger",
+          Channels.LABELS[Channels.channel(order)],
+          order.mesa ? Channels.orderDestination(order) : "",
           order.entrega?.direccion || "",
           order.entrega?.referencia || "",
           order.pago || "Sin método",
@@ -1525,6 +1643,7 @@ function beep() {
           count(gifts),
           money(order.subtotal ?? order.total),
           money(order.descuento),
+          order.zonaDomicilio !== undefined || Number(order.domicilio) > 0 ? money(order.domicilio) : "",
           money(order.total, true),
           order.notas || "",
         ]);
@@ -1589,6 +1708,11 @@ function beep() {
         stateTotals.set(status, statusTotal);
 
         if (order.estado === "Cancelado") return;
+        const channel = Channels.channel(order);
+        const channelTotal = channelTotals.get(channel) || { count: 0, value: 0 };
+        channelTotal.count += 1;
+        channelTotal.value += Number(order.total) || 0;
+        channelTotals.set(channel, channelTotal);
         const payment = order.pago || "Sin método";
         const paymentTotal = paymentTotals.get(payment) || { count: 0, value: 0 };
         paymentTotal.count += 1;
@@ -1628,6 +1752,7 @@ function beep() {
       const header = (labels) => summaryRows.push(labels.map((value) => ({ value, style: 1 })));
       summaryRows.push([{ value: "RESUMEN DEL HISTORIAL", style: 7 }]);
       summaryRows.push(["Periodo", "Todos los pedidos registrados"]);
+      summaryRows.push(["Canal", selectedChannel ? Channels.LABELS[selectedChannel] : "Todos los canales"]);
       summaryRows.push(["Pedidos registrados", count(selected.length)]);
       summaryRows.push(["Pedidos no cancelados", count(validOrders.length)]);
       summaryRows.push(["Pedidos cancelados", count(cancelledOrders)]);
@@ -1635,8 +1760,12 @@ function beep() {
       summaryRows.push(["Descuentos promocionales", money(validOrders.reduce((sum, order) => sum + (Number(order.descuento) || 0), 0))]);
       summaryRows.push(["Granizados pagados", count(totalPaidGranizados)]);
       summaryRows.push(["Granizados de regalo", count(totalGiftGranizados)]);
-      summaryRows.push(["Domicilios", "Se cobran aparte; no están incluidos en el total del pedido."]);
+      summaryRows.push(["Tarifas de domicilio incluidas", money(validOrders.reduce((sum, order) => sum + (Number(order.domicilio) || 0), 0))]);
       summaryRows.push(["Generado", new Intl.DateTimeFormat("es-CO", { timeZone: "America/Bogota", dateStyle: "medium", timeStyle: "short" }).format(new Date())]);
+
+      section("Pedidos por canal");
+      header(["Canal", "Pedidos no cancelados", "Total de pedidos"]);
+      channelTotals.forEach((value, key) => summaryRows.push([Channels.LABELS[key], count(value.count), money(value.value)]));
 
       section("Pedidos por estado");
       header(["Estado", "Pedidos", "Total de pedidos"]);
@@ -1680,11 +1809,11 @@ function beep() {
         summaryRows.push([name, count(value.count), money(value.value)]);
       });
 
-      window.BarrioIceXlsx.download("barrio-ice-pedidos-completo-" + dateKey() + ".xlsx", [
+      window.BarrioIceXlsx.download("barrio-ice-pedidos-" + (selectedChannel || "completo") + "-" + dateKey() + ".xlsx", [
         {
           name: "Pedidos",
           rows: orderRows,
-          widths: [22, 14, 12, 24, 16, 14, 36, 32, 18, 17, 16, 17, 16, 17, 16, 36],
+          widths: [26, 14, 12, 24, 16, 17, 26, 36, 32, 18, 17, 16, 17, 16, 17, 20, 16, 36],
           headerRow: true,
           freezeRows: 1,
           filter: true,
@@ -1715,7 +1844,7 @@ function beep() {
     } finally {
       if (button) {
         button.disabled = false;
-        button.textContent = "Exportar Excel completo";
+        button.textContent = adminState.channel ? "Exportar Excel del canal" : "Exportar Excel completo";
       }
     }
   }
@@ -1879,6 +2008,11 @@ document.addEventListener("change", (event) => {
 });
 
 function showLogin(error = "") {
+  window.BarrioSiteEditor.close();
+  window.BarrioCatalogEditor.close();
+  window.BarrioOrderSettings.close();
+  window.BarrioCampaignEditor.close();
+  window.BarrioPhraseEditor.close();
   $("panel").classList.add("hide");
   $("login").classList.remove("hide");
   $("loginError").textContent = error;
@@ -1910,7 +2044,7 @@ function showPanel(user, role = "owner", staff = null) {
   welcome.className = "muted";
   admin = true;
   document.querySelectorAll("[data-admin-tab]").forEach((button) => {
-    const allowed = role === "owner" || button.dataset.adminTab === "pos";
+    const allowed = role === "owner" || ["pos", "kitchen"].includes(button.dataset.adminTab);
     button.hidden = !allowed;
   });
   if (role === "empleado") adminState.tab = "pos";
@@ -1921,9 +2055,13 @@ function startPanel(user, role = "owner", staff = null) {
   unsubscribeOrders?.();
   unsubscribeMenu?.();
   unsubscribeLocalSales?.();
+  unsubscribeKitchen?.();
   clearTimeout(employeeIdleTimer);
   ordersLoaded = false;
+  menuLoaded = false;
   orders = [];
+  kitchenOrders = [];
+  kitchenLoaded = false;
   if (role === "owner") unsubscribeOrders = store.watchOrders((nextOrders) => {
     const incoming = nextOrders.filter((order) => !seen.has(order.id));
     orders = nextOrders;
@@ -1934,6 +2072,7 @@ function startPanel(user, role = "owner", staff = null) {
       ordersLoaded &&
       incoming.some(
         (order) =>
+          Channels.channel(order) !== "local_qr" &&
           order.estado === "Nuevo" &&
           window.BarrioIceFeatures?.enabled(menu, "avisosPedido") !== false &&
           !orderAudit(order).some((warning) => warning.startsWith("Total no cuadra")),
@@ -1944,14 +2083,33 @@ function startPanel(user, role = "owner", staff = null) {
     if ($("newBadge"))
       $("newBadge").textContent = String(
         orders.filter(
-          (order) => !["Entregado", "Cancelado"].includes(order.estado),
+          (order) => !Channels.FINISHED.includes(order.estado) ||
+            Channels.channel(order) === "local_qr" && order.estado === "Entregado",
         ).length || "",
       );
     ordersLoaded = true;
     adminRender();
-    shouldNotify.forEach((order) => window.BarrioIceAdminNotice?.notify(order, { enabled: true }));
+    shouldNotify.filter((order) => Channels.channel(order) !== "local_qr")
+      .forEach((order) => window.BarrioIceAdminNotice?.notify(order, { enabled: true }));
   }, showConnectionError);
   else unsubscribeOrders = null;
+  unsubscribeKitchen = store.watchKitchen((incoming) => {
+    const previous = new Set(kitchenOrders.map((order) => order.id));
+    const notify = kitchenLoaded && window.BarrioIceFeatures?.enabled(menu, "avisosPedido") !== false
+      ? incoming.filter((order) => order.estado === "Nuevo" && !previous.has(order.id)) : [];
+    kitchenLoaded = true;
+    kitchenOrders = incoming;
+    if ($("kitchenBadge")) $("kitchenBadge").textContent = String(incoming.filter(
+      (order) => !["Cancelado", "Pagado"].includes(order.estado),
+    ).length || "");
+    if (adminState.tab === "kitchen") adminRender();
+    if (notify.length && window.BarrioIceFeatures?.getLocal("barrio-ice-admin-sound", true) !== false) beep();
+    notify.forEach((order) => window.BarrioIceAdminNotice?.notify({
+      ...order, canal: "local_qr", cliente: { nombre: order.nombre },
+    }, { playSound: false }));
+  }, () => {
+    if (adminState.tab === "kitchen" && $("kitchenFeedback")) $("kitchenFeedback").textContent = "No pudimos cargar cocina. Revisa la conexión y las reglas.";
+  });
   if (role === "owner") unsubscribeLocalSales = store.watchLocalSales(
     { uid: user.uid, all: true },
     (nextSales) => {
@@ -1962,6 +2120,7 @@ function startPanel(user, role = "owner", staff = null) {
   );
   else unsubscribeLocalSales = null;
   unsubscribeMenu = store.watchMenu((data) => {
+    menuLoaded = true;
     menu = BarrioShared.mergeMenu(data || DEFAULTS);
     document.dispatchEvent(new CustomEvent("barrio:render", { detail: { menu } }));
     adminRender();
@@ -2114,14 +2273,47 @@ function stopPanel() {
   unsubscribeOrders?.();
   unsubscribeMenu?.();
   unsubscribeLocalSales?.();
+  unsubscribeKitchen?.();
+  unsubscribeKitchen = null;
   unsubscribeOrders = unsubscribeMenu = unsubscribeLocalSales = null;
   orders = [];
+  kitchenOrders = [];
   localSales = [];
   seen.clear();
   clearTimeout(employeeIdleTimer);
   session = { user: null, role: null, staff: null };
   admin = false;
   showLogin();
+}
+
+const catalogKeys = ["categories", "cat", "bebidas", "combos", "dias", "agotados", "alcoholWarning", "catalogRevision"];
+
+function generalMenuFields(menu, catalogPublished, availability) {
+  const general = { ...menu };
+  delete general.siteNavigation;
+  delete general.locations;
+  delete general.deliveryPricing;
+  delete general.deliveryRevision;
+  delete general.campaigns;
+  delete general.campaignRevision;
+  delete general.brandPhrases;
+  delete general.brandPhrasesRevision;
+  if (catalogPublished) for (const key of catalogKeys) delete general[key];
+  if (catalogPublished && availability) general[availability] = menu[availability];
+  return general;
+}
+
+function catalogConflict() {
+  return Object.assign(new Error("La carta cambió."), { code: "catalog-conflict" });
+}
+function campaignConflict() {
+  return Object.assign(new Error("Los eventos cambiaron."), { code: "campaign-conflict" });
+}
+function phrasesConflict() {
+  return Object.assign(new Error("Las frases cambiaron."), { code: "phrases-conflict" });
+}
+function orderSettingsConflict() {
+  return Object.assign(new Error("Los ajustes cambiaron."), { code: "order-settings-conflict" });
 }
 
 function makeLocalTestStore() {
@@ -2150,15 +2342,77 @@ function makeLocalTestStore() {
   menuDocumentExists = true;
   orders = readOrders();
   let localSales = readSales();
+  let kitchenListener;
   const writeSales = () =>
     localStorage.setItem("barrio-ice-visual-local-sales", JSON.stringify(localSales));
   store = {
     ready: true,
     time: () => new Date(),
     getAllOrders: async () => [...orders],
-    save: async (value) => {
-      menu = BarrioShared.mergeMenu(value);
+    readTables: async () => JSON.parse(localStorage.getItem("barrio-ice-visual-tables") || "{}"),
+    saveTables: async (tables, expected) => {
+      const config = JSON.parse(localStorage.getItem("barrio-ice-visual-tables") || "{}");
+      if ((config.revision || "") !== expected) throw orderSettingsConflict();
+      const revision = firestoreId();
+      localStorage.setItem("barrio-ice-visual-tables", JSON.stringify({ tables, revision }));
+      return revision;
+    },
+    saveDelivery: async (deliveryPricing, expected) => {
+      const current = readMenu();
+      if ((current.deliveryRevision || "") !== expected) throw orderSettingsConflict();
+      const deliveryRevision = firestoreId();
+      localStorage.setItem("barrio-ice-visual-menu", JSON.stringify({ ...current, deliveryPricing, deliveryRevision }));
+      return deliveryRevision;
+    },
+    watchKitchen: (callback) => {
+      kitchenListener = callback;
+      const refresh = () => callback(JSON.parse(localStorage.getItem("barrio-ice-visual-kitchen") || "[]"));
+      const changed = (event) => { if (event.key === "barrio-ice-visual-kitchen") refresh(); };
+      window.addEventListener("storage", changed);
+      refresh();
+      return () => { window.removeEventListener("storage", changed); kitchenListener = null; };
+    },
+    updateKitchen: async (id, estado) => {
+      const kitchen = JSON.parse(localStorage.getItem("barrio-ice-visual-kitchen") || "[]");
+      const current = kitchen.find((order) => order.id === id);
+      if (!current || !Channels.statusOptions({ ...current, canal: "local_qr" }).includes(estado)) throw orderSettingsConflict();
+      current.estado = estado;
+      localStorage.setItem("barrio-ice-visual-kitchen", JSON.stringify(kitchen));
+      await store.update(id, { estado, actualizadoEn: new Date() });
+      kitchenListener?.(kitchen);
+    },
+    save: async (value, availability) => {
+      const current = readMenu();
+      if (!value.catalogRevision && current.catalogRevision) throw catalogConflict();
+      if (availability && (value.catalogRevision || "") !== (current.catalogRevision || "")) throw catalogConflict();
+      const fields = generalMenuFields(value, !!value.catalogRevision, availability);
+      menu = BarrioShared.mergeMenu({ ...current, ...fields });
       localStorage.setItem("barrio-ice-visual-menu", JSON.stringify(menu));
+    },
+    saveCatalog: async (data, expected) => {
+      const current = readMenu();
+      if (window.BarrioCatalog.revisionKey(BarrioShared.mergeMenu(current)) !== expected) throw catalogConflict();
+      const revision = firestoreId();
+      menu = BarrioShared.mergeMenu({ ...current, ...data, catalogRevision: revision });
+      localStorage.setItem("barrio-ice-visual-menu", JSON.stringify(menu));
+      return revision;
+    },
+    saveSitePages: async (changes) => {
+      localStorage.setItem("barrio-ice-visual-menu", JSON.stringify({ ...readMenu(), ...changes }));
+    },
+    saveCampaigns: async (campaigns, expected) => {
+      const current = readMenu();
+      if ((current.campaignRevision || "") !== expected) throw campaignConflict();
+      const campaignRevision = firestoreId();
+      localStorage.setItem("barrio-ice-visual-menu", JSON.stringify({ ...current, campaigns, campaignRevision }));
+      return campaignRevision;
+    },
+    saveBrandPhrases: async (brandPhrases, expected) => {
+      const current = readMenu();
+      if ((current.brandPhrasesRevision || "") !== expected) throw phrasesConflict();
+      const brandPhrasesRevision = firestoreId();
+      localStorage.setItem("barrio-ice-visual-menu", JSON.stringify({ ...current, brandPhrases, brandPhrasesRevision }));
+      return brandPhrasesRevision;
     },
     update: async (id, value) => {
       orders = orders.map((order) =>
@@ -2202,8 +2456,14 @@ function makeLocalTestStore() {
       return () => {};
     },
     watchOrders: (callback) => {
+      const refresh = (event) => {
+        if (event.key !== "barrio-ice-visual-orders") return;
+        orders = readOrders();
+        callback(orders);
+      };
+      window.addEventListener("storage", refresh);
       callback(orders);
-      return () => {};
+      return () => window.removeEventListener("storage", refresh);
     },
     watchLocalSales: ({ uid, all = false }, callback) => {
       callback(all ? localSales : localSales.filter((sale) => sale.empleadoUid === uid));
@@ -2314,7 +2574,80 @@ async function initializeFirebase() {
         cursor = snapshot.docs[snapshot.docs.length - 1];
       }
     },
-    save: (value) => dbSdk.setDoc(dbSdk.doc(db, "tienda", "menu"), value),
+    save: (value, availability) => {
+      const reference = dbSdk.doc(db, "tienda", "menu");
+      const fields = generalMenuFields(value, !!value.catalogRevision, availability);
+      return dbSdk.runTransaction(db, async (tx) => {
+        const snapshot = await tx.get(reference);
+        const current = snapshot.data()?.catalogRevision || "";
+        if ((!value.catalogRevision && current) || (availability && (value.catalogRevision || "") !== current)) throw catalogConflict();
+        tx.set(reference, fields, { mergeFields: Object.keys(fields) });
+      });
+    },
+    saveCatalog: (data, expected) => {
+      const reference = dbSdk.doc(db, "tienda", "menu");
+      const revision = firestoreId();
+      return dbSdk.runTransaction(db, async (tx) => {
+        const snapshot = await tx.get(reference);
+        if (window.BarrioCatalog.revisionKey(BarrioShared.mergeMenu(snapshot.data())) !== expected) throw catalogConflict();
+        const fields = { ...data, catalogRevision: revision };
+        tx.set(reference, fields, { mergeFields: Object.keys(fields) });
+        return revision;
+      });
+    },
+    saveSitePages: (changes) =>
+      dbSdk.setDoc(dbSdk.doc(db, "tienda", "menu"), changes, { merge: true }),
+    saveCampaigns(campaigns, expected) {
+      const reference = dbSdk.doc(db, "tienda", "menu"), campaignRevision = firestoreId();
+      return dbSdk.runTransaction(db, async (tx) => {
+        const snapshot = await tx.get(reference);
+        if ((snapshot.data()?.campaignRevision || "") !== expected) throw campaignConflict();
+        tx.set(reference, { campaigns, campaignRevision }, { mergeFields: ["campaigns", "campaignRevision"] });
+        return campaignRevision;
+      });
+    },
+    saveBrandPhrases(brandPhrases, expected) {
+      const reference = dbSdk.doc(db, "tienda", "menu"), brandPhrasesRevision = firestoreId();
+      return dbSdk.runTransaction(db, async (tx) => {
+        const snapshot = await tx.get(reference);
+        if ((snapshot.data()?.brandPhrasesRevision || "") !== expected) throw phrasesConflict();
+        tx.set(reference, { brandPhrases, brandPhrasesRevision }, { mergeFields: ["brandPhrases", "brandPhrasesRevision"] });
+        return brandPhrasesRevision;
+      });
+    },
+    async readTables() {
+      const snapshot = await dbSdk.getDoc(dbSdk.doc(db, "tienda", "mesas"));
+      return snapshot.data() || {};
+    },
+    saveTables(tables, expected) {
+      const reference = dbSdk.doc(db, "tienda", "mesas"), revision = firestoreId();
+      return dbSdk.runTransaction(db, async (tx) => {
+        const snapshot = await tx.get(reference);
+        if ((snapshot.data()?.revision || "") !== expected) throw orderSettingsConflict();
+        tx.set(reference, { tables, revision });
+        return revision;
+      });
+    },
+    saveDelivery(deliveryPricing, expected) {
+      const reference = dbSdk.doc(db, "tienda", "menu"), deliveryRevision = firestoreId();
+      return dbSdk.runTransaction(db, async (tx) => {
+        const snapshot = await tx.get(reference);
+        if ((snapshot.data()?.deliveryRevision || "") !== expected) throw orderSettingsConflict();
+        tx.set(reference, { deliveryPricing, deliveryRevision }, { mergeFields: ["deliveryPricing", "deliveryRevision"] });
+        return deliveryRevision;
+      });
+    },
+    watchKitchen(callback, onError) {
+      const query = dbSdk.query(dbSdk.collection(db, "cocina"), dbSdk.orderBy("creadoEn", "desc"), dbSdk.limit(300));
+      return dbSdk.onSnapshot(query, (snapshot) => callback(snapshot.docs.map((doc) => ({ ...doc.data(), id: doc.id }))), onError);
+    },
+    async updateKitchen(id, estado) {
+      const batch = dbSdk.writeBatch(db), actualizadoEn = dbSdk.serverTimestamp();
+      batch.update(dbSdk.doc(db, "pedidos", id), { estado, status: estado, actualizadoEn, statusUpdatedAt: actualizadoEn });
+      batch.update(dbSdk.doc(db, "seguimiento", id), { estado, actualizadoEn });
+      batch.update(dbSdk.doc(db, "cocina", id), { estado, actualizadoEn });
+      await batch.commit();
+    },
     update: async (id, value, order) => {
       await dbSdk.updateDoc(dbSdk.doc(db, "pedidos", id), value);
       const trackingRef = dbSdk.doc(db, "seguimiento", id);
@@ -2340,6 +2673,8 @@ async function initializeFirebase() {
       const batch = dbSdk.writeBatch(db);
       batch.delete(dbSdk.doc(db, "pedidos", id));
       batch.delete(dbSdk.doc(db, "seguimiento", id));
+      if (orders.some((order) => order.id === id && Channels.channel(order) === "local_qr"))
+        batch.delete(dbSdk.doc(db, "cocina", id));
       await batch.commit();
     },
     async repairRecentTracking(recentOrders) {
@@ -2348,16 +2683,7 @@ async function initializeFirebase() {
         const reference = dbSdk.doc(db, "seguimiento", order.id);
         const existing = await dbSdk.getDoc(reference);
         if (existing.exists()) continue;
-        const first =
-          (order.cliente?.nombre || "").trim().split(/\s+/)[0].slice(0, 20) ||
-          "Cliente";
-        await dbSdk.setDoc(reference, {
-          estado: order.estado || "Nuevo",
-          tipo: order.entrega?.tipo === "domicilio" ? "domicilio" : "recoger",
-          fecha: order.fecha || "",
-          creadoEn: order.creadoEn || dbSdk.serverTimestamp(),
-          nombreCorto: first,
-        });
+        await dbSdk.setDoc(reference, publicTracking(order));
         repaired += 1;
       }
       return repaired;

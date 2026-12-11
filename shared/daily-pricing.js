@@ -63,7 +63,7 @@
       const item = { ...source };
       if (!item.regalo && (item.g === true || item.tipo === "granizado")) {
         const price = plan.prices[sizes.indexOf(item.s)];
-        if (Number.isSafeInteger(price) && price >= 0) item.p = price;
+        if (!item.presentationId && Number.isSafeInteger(price) && price >= 0) item.p = price;
         if (plan.promo !== "2x1") { delete item.secondFlavor; delete item.giftFlavor; }
       }
       return item;

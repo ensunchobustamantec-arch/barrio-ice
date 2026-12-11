@@ -7,6 +7,7 @@
   function planForDay(value, menu = {}, options) { return daily.getDayPlan(value, menu, options); }
 
   function flavorNames(item) {
+    if (item.tipo && item.tipo !== "granizado" && item.g !== true) return [];
     if (Array.isArray(item.sabores) && item.sabores.length) return item.sabores.map(String);
     if (item.sabor) return [String(item.sabor)];
     const name = String(item.n || "").replace(/^Granizado de\s*/i, "").trim();

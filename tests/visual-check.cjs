@@ -162,7 +162,15 @@ function firebaseStub(file) {
       export function where() { return {}; }
       export function onSnapshot(ref, callback) {
         if (ref.query) callback({ docs: (ref.path === "pedidos" ? orders : []).map((order) => ({ id: order.id, data: () => order })) });
-        else if (ref.path === "tienda/menu") callback({ exists: () => true, data: () => menu });
+        else if (ref.path === "tienda/menu") {
+          callback({ exists: () => true, data: () => menu });
+          const syncMenu = (event) => {
+            if (event.key === "barrio-ice-visual-menu" && event.newValue)
+              callback({ exists: () => true, data: () => JSON.parse(event.newValue) });
+          };
+          window.addEventListener("storage", syncMenu);
+          return () => window.removeEventListener("storage", syncMenu);
+        }
         else if (ref.path.startsWith("seguimiento/")) {
           const data = tracking[ref.path];
           callback({ exists: () => !!data, id: ref.id, data: () => data });
@@ -317,9 +325,7 @@ const server = http.createServer((request, response) => {
             [1920, 1080],
             [1440, 900],
           ];
-    for (const theme of process.env.VISUAL_QUICK === "1"
-      ? ["light"]
-      : ["dark"]) {
+    for (const theme of ["dark"]) {
       for (const [width, height] of dimensions) {
         console.log("Tienda", theme, width + "x" + height);
         const page = await browser.newPage({
@@ -339,8 +345,7 @@ const server = http.createServer((request, response) => {
           theme,
         );
         await page.goto(address + "/?e2e=1&intro=0", { waitUntil: "domcontentloaded" });
-        await page.waitForSelector("#promoText");
-        await page.waitForSelector(".flavor");
+        await page.waitForSelector(".flavor", { state: "attached" });
         assert.equal(await page.locator("#biXDropCountdown").count(), 0);
         const seo = await page.evaluate(() => {
           const structuredData = [
@@ -433,9 +438,12 @@ const server = http.createServer((request, response) => {
         }
         await page.waitForTimeout(800);
         if (width === 390 && theme === "dark") {
+          await page.locator('.hero a[href="#catalogo"]').click();
           await page.locator(".half-trigger").first().click();
           assert.equal(await page.locator("#halfDialog").evaluate(node => node.open), true);
           await page.locator("#halfClose").click();
+          await page.locator("#storeHeader .brand").click();
+          await page.locator(".hero-logo").waitFor();
         }
         const socialImages = await page
           .locator('meta[property="og:image"], meta[name="twitter:image"]')
@@ -587,6 +595,7 @@ const server = http.createServer((request, response) => {
               type: "jpeg",
               quality: 76,
             });
+          await page.locator('.hero a[href="#catalogo"]').click();
           await page
             .getByRole("button", { name: /Pequeño/ })
             .first()
@@ -625,7 +634,7 @@ const server = http.createServer((request, response) => {
             "agregar desde una tarjeta debe actualizar el carrito: " +
               JSON.stringify(cartState),
           );
-          await page.getByRole("button", { name: /Mi pedido/ }).click();
+          await page.locator("#fab").click();
           await page
             .getByText("Subtotal", { exact: true })
             .waitFor({ timeout: 5000 });
@@ -663,7 +672,7 @@ const server = http.createServer((request, response) => {
             { modal: true, inertPage: false, fixedBody: false, focused: "fab" },
             "al cerrar se debe restaurar scroll, fondo y foco",
           );
-          await page.getByRole("button", { name: /Mi pedido/ }).click();
+          await page.locator("#fab").click();
           const cartText = await page.locator("#summary").innerText();
           assert.match(cartText, /Ahorro por promo/);
           assert.match(cartText, /Se paga aparte/);
@@ -685,6 +694,7 @@ const server = http.createServer((request, response) => {
           );
         }
         if ([360, 768, 1366, 1920].includes(width)) {
+          await page.locator('.hero a[href="#catalogo"]').click();
           await page.locator('[data-flavor="Mora"][data-size="1"]').click();
           if (await page.locator("#promoDialog").isVisible()) {
             await page.locator("#promoGiftFlavor").selectOption("Limón");
@@ -869,9 +879,7 @@ const server = http.createServer((request, response) => {
         await page.close();
       }
     }
-    for (const theme of process.env.VISUAL_QUICK === "1"
-      ? ["light"]
-      : ["dark"]) {
+    for (const theme of ["dark"]) {
       for (const [label, viewport] of process.env.VISUAL_QUICK === "1"
         ? [
             ["movil", { width: 390, height: 844 }],
@@ -884,11 +892,12 @@ const server = http.createServer((request, response) => {
             ["escritorio", { width: 1440, height: 900 }],
           ]) {
         console.log("Panel", theme, label);
-        const page = await browser.newPage({
+        const context = await browser.newContext({
           viewport,
           deviceScaleFactor: 1,
           serviceWorkers: "block",
         });
+        const page = await context.newPage();
         await interceptFirebase(page);
         page.on("pageerror", (error) => errors.push(error.stack || error.message));
         await page.addInitScript(freezeDate);
@@ -964,7 +973,7 @@ const server = http.createServer((request, response) => {
               return label.textContent.replace(/\s+/g, " ").trim();
             }),
           ),
-          ["Hoy", "Pedidos", "Menú", "Mostrador", "Ventas", "Ajustes"],
+          ["Hoy", "Pedidos", "Cocina", "Menú", "Mostrador", "Ventas", "Ajustes"],
           "las pestañas del panel deben estar en el HTML y en el orden acordado",
         );
         if (theme === "dark" && label === "movil") {
@@ -1028,7 +1037,7 @@ const server = http.createServer((request, response) => {
           assert.match(await page.locator(".pos-totals").innerText(), /12\.345/);
           assert.equal(await page.locator(".pos-gift").count(), 0);
           await page.locator("[data-pos-clear]").click();
-          await page.goto(address + "/?e2e=1&intro=0", { waitUntil: "domcontentloaded" });
+          await page.goto(address + "/?e2e=1&intro=0#carta", { waitUntil: "domcontentloaded" });
           await page.waitForFunction(() => !!window.__barrio?.store?.ready);
           await page.locator('[data-flavor="Mora"][data-size="0"]').click();
           await page.locator("#promoConfirm").click();
@@ -1062,6 +1071,306 @@ const server = http.createServer((request, response) => {
           assert.equal(await diagnostics.locator('[data-diagnostic="whatsapp"]').getAttribute("class"), "diagnostic-ok");
           assert.equal(await diagnostics.locator('[data-diagnostic="hours"]').getAttribute("class"), "diagnostic-ok");
           assert.ok(await diagnostics.locator("[data-diagnostic]").count() >= 9);
+          const ownerConfig = await page.evaluate(() => localStorage.getItem("barrio-ice-visual-menu"));
+          const ownerOrders = await page.evaluate(() => localStorage.getItem("barrio-ice-visual-orders"));
+          await page.locator("#editBrandPhrases").click();
+          const phraseEditor = page.locator("#brandPhraseEditor");
+          const phraseFilter = phraseEditor.getByLabel("Dónde aparecen");
+          await phraseFilter.selectOption("hero");
+          const heroRows = phraseEditor.locator(".phrase-editor-row:visible");
+          assert.equal(await heroRows.count(), 3);
+          await heroRows.first().getByLabel("Frase", { exact: true }).fill("Montería, frase de prueba.");
+          await heroRows.nth(1).getByLabel("Activa", { exact: true }).uncheck();
+          await phraseEditor.getByRole("button", { name: "Añadir frase" }).click();
+          await heroRows.last().getByLabel("Frase", { exact: true }).fill("Otro frío para la prueba.");
+          await phraseEditor.getByRole("button", { name: "Guardar frases" }).click();
+          await phraseEditor.getByText("Frases guardadas.", { exact: true }).waitFor();
+          const phraseConfig = await page.evaluate(() => JSON.parse(localStorage.getItem("barrio-ice-visual-menu")));
+          assert.equal(phraseConfig.brandPhrases.filter((phrase) => phrase.place === "hero" && phrase.active).length, 3);
+          assert.deepEqual(phraseConfig.precios, JSON.parse(ownerConfig).precios);
+          const phrasePage = await context.newPage();
+          phrasePage.on("pageerror", (error) => errors.push(error.stack || error.message));
+          await interceptFirebase(phrasePage);
+          await phrasePage.clock.install({ time: new Date("2026-10-07T17:00:00Z") });
+          await phrasePage.goto(address + "/?e2e=1&intro=0#inicio", { waitUntil: "domcontentloaded" });
+          const heroPhrase = phrasePage.locator('[data-brand-phrase="hero"]');
+          const tickerPhrase = phrasePage.locator('.promo-ticker-track > span:first-child [data-brand-phrase="ticker"]');
+          await heroPhrase.getByText("Montería, frase de prueba.", { exact: true }).waitFor();
+          const previousTicker = await tickerPhrase.textContent();
+          const interval = await phrasePage.evaluate(() => window.BarrioBrandPhrases.ROTATION_MS);
+          await phrasePage.clock.fastForward(interval + 100);
+          assert.match(await heroPhrase.innerText(), /fresco de la cuadra/);
+          assert.notEqual(await tickerPhrase.textContent(), previousTicker);
+          await phrasePage.locator("#toggleBrandPhrases").click();
+          const stoppedPhrase = await heroPhrase.innerText();
+          await phrasePage.clock.fastForward(interval + 100);
+          assert.equal(await heroPhrase.innerText(), stoppedPhrase);
+          assert.equal(await phrasePage.locator(".promo-ticker-track").evaluate((node) => getComputedStyle(node).animationName), "none");
+          await phrasePage.locator("#toggleBrandPhrases").click();
+          await phrasePage.clock.fastForward(interval + 100);
+          assert.equal(await heroPhrase.innerText(), "Otro frío para la prueba.");
+          await phrasePage.emulateMedia({ reducedMotion: "reduce" });
+          await phrasePage.locator("#toggleBrandPhrases").waitFor({ state: "hidden" });
+          await phrasePage.clock.fastForward(interval + 100);
+          assert.equal(await heroPhrase.innerText(), "Otro frío para la prueba.");
+          await phrasePage.evaluate(() => { location.hash = "#carta"; });
+          await phrasePage.locator("#catalogSearch").fill("no coincide con ningún producto de prueba");
+          await phrasePage.locator("#catalogEmptyPhrase").waitFor();
+          await phrasePage.close();
+          await phraseEditor.getByRole("button", { name: "Cerrar editor de frases" }).click();
+          await page.evaluate((value) => localStorage.setItem("barrio-ice-visual-menu", value), ownerConfig);
+          await page.reload({ waitUntil: "domcontentloaded" });
+          await openAdmin();
+          await page.locator('[data-admin-tab="settings"]').click();
+          await page.locator("#editCampaigns").click();
+          const campaignEditor = page.locator("#campaignEditor");
+          const campaignForm = campaignEditor.locator("#campaignForm");
+          const saveCampaign = campaignEditor.locator("#saveCampaign");
+          await campaignEditor.getByRole("button", { name: "Crear evento o promo" }).click();
+          assert.equal(await campaignForm.locator('option[value="rifa"]').evaluate((option) => option.disabled), true);
+          await campaignForm.getByLabel("Título").fill("Evento de prueba");
+          await campaignForm.getByLabel("Descripción").fill("Una publicación con imagen y fechas de prueba.");
+          await campaignForm.getByLabel("Imagen (enlace HTTPS)").fill("https://example.test/evento.webp");
+          await campaignForm.getByLabel("Fecha de fin").fill("2026-10-06");
+          await saveCampaign.click();
+          assert.match(await campaignForm.getByLabel("Fecha de fin").evaluate((node) => node.validationMessage), /posterior/);
+          await campaignForm.getByLabel("Fecha de fin").fill("2026-10-07");
+          await campaignForm.getByLabel("Texto del botón").fill("Consultar la carta");
+          await campaignForm.getByLabel("Enlace del botón").fill("#carta");
+          await campaignForm.getByLabel("Activo", { exact: true }).check();
+          await saveCampaign.click();
+          const eventRow = campaignEditor.getByRole("button", { name: /Evento de prueba/ });
+          assert.match(await eventRow.innerText(), /Publicado/);
+          await campaignEditor.getByRole("button", { name: "Crear evento o promo" }).click();
+          await campaignForm.getByLabel("Título").fill("Promo de mañana");
+          await campaignForm.getByLabel("Tipo").selectOption("promo");
+          await campaignForm.getByLabel("Descripción").fill("Una promoción programada para la prueba.");
+          await campaignForm.getByLabel("Fecha de inicio").fill("2026-10-08");
+          await campaignForm.getByLabel("Fecha de fin").fill("2026-10-08");
+          await campaignForm.getByLabel("Activo", { exact: true }).check();
+          await saveCampaign.click();
+          const promoRow = campaignEditor.getByRole("button", { name: /Promo de mañana/ });
+          assert.match(await promoRow.innerText(), /Programado/);
+
+          const eventsPage = await context.newPage();
+          eventsPage.on("pageerror", (error) => errors.push(error.stack || error.message));
+          await interceptFirebase(eventsPage);
+          await eventsPage.addInitScript(freezeDate);
+          await eventsPage.route("https://example.test/evento.webp", (route) => route.fulfill({
+            contentType: "image/webp", path: path.join(root, "assets/brand/logo-dark.webp"),
+          }));
+          await eventsPage.goto(address + "/?e2e=1&intro=0#inicio", { waitUntil: "domcontentloaded" });
+          const featured = eventsPage.locator("#featuredCampaigns");
+          await featured.getByRole("heading", { name: "Evento de prueba" }).waitFor();
+          assert.equal(await featured.getByRole("heading", { name: "Promo de mañana" }).count(), 0);
+          assert.equal(await eventsPage.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+          await eventsPage.setViewportSize({ width: 1440, height: 900 });
+          const details = eventsPage.locator("#campaignDetails");
+          const openDetails = featured.getByRole("button", { name: "Ver detalles de Evento de prueba" });
+          await openDetails.click();
+          assert.equal(await details.isVisible(), true);
+          await details.locator("img").evaluate((image) => image.decode());
+          assert.equal(await details.getByRole("link", { name: "Consultar la carta" }).getAttribute("href"), "#carta");
+          await eventsPage.keyboard.press("Escape");
+          assert.equal(await openDetails.evaluate((button) => button === document.activeElement), true);
+          await featured.getByRole("link", { name: "Ver todos" }).click();
+          await eventsPage.locator("#eventos").getByRole("heading", { name: "Evento de prueba" }).waitFor();
+          await eventsPage.locator("#eventos").getByRole("link", { name: "Consultar la carta" }).click();
+          await eventsPage.waitForURL((url) => url.hash === "#carta");
+
+          await promoRow.click();
+          await campaignForm.getByLabel("Fecha de inicio").fill("2026-10-07");
+          await campaignForm.getByLabel("Título").fill("Promo temporal de prueba");
+          await saveCampaign.click();
+          const publishedPromo = campaignEditor.getByRole("button", { name: /Promo temporal de prueba/ });
+          assert.match(await publishedPromo.innerText(), /Publicado/);
+          await eventsPage.evaluate(() => { location.hash = "#inicio"; });
+          await featured.getByRole("heading", { name: "Promo temporal de prueba" }).waitFor();
+          await eventRow.click();
+          await campaignForm.getByLabel("Activo", { exact: true }).uncheck();
+          await saveCampaign.click();
+          await featured.getByRole("heading", { name: "Evento de prueba" }).waitFor({ state: "detached" });
+          await publishedPromo.click();
+          page.once("dialog", (dialog) => dialog.accept());
+          await campaignEditor.getByRole("button", { name: "Eliminar" }).click();
+          await featured.waitFor({ state: "hidden" });
+          const campaignConfig = await page.evaluate(() => JSON.parse(localStorage.getItem("barrio-ice-visual-menu")));
+          assert.deepEqual(campaignConfig.campaigns.map(({ title, active }) => [title, active]), [["Evento de prueba", false]]);
+          assert.deepEqual(campaignConfig.precios, JSON.parse(ownerConfig).precios);
+          assert.deepEqual(campaignConfig.promos, JSON.parse(ownerConfig).promos);
+          await eventsPage.close();
+          await campaignEditor.getByRole("button", { name: "Cerrar editor de eventos" }).click();
+          await page.evaluate((value) => localStorage.setItem("barrio-ice-visual-menu", value), ownerConfig);
+          await page.reload({ waitUntil: "domcontentloaded" });
+          await openAdmin();
+          await page.locator('[data-admin-tab="settings"]').click();
+          await page.locator("#editOrderSettings").click();
+          await page.locator("#newTable").click();
+          await page.locator('#tableRows input[name="label"]').fill("7");
+          await page.locator("#tableSubmit").click();
+          await page.getByText("Mesas guardadas.", { exact: true }).waitFor();
+          const savedTable = await page.evaluate(() => JSON.parse(localStorage.getItem("barrio-ice-visual-tables")).tables[0]);
+          assert.equal(savedTable.label, "7");
+          assert.match(savedTable.token, /^[0-9a-f]{32}$/);
+          for (const extension of ["png", "pdf"]) {
+            const pending = page.waitForEvent("download");
+            await page.locator('[data-table-action="' + extension + '"]').click();
+            const download = await pending;
+            assert.ok(download.suggestedFilename().endsWith("." + extension));
+            const file = path.join(output, "mesa-qr." + extension);
+            await download.saveAs(file);
+            assert.equal(fs.readFileSync(file).subarray(1, 4).toString(), extension.toUpperCase());
+          }
+          await page.locator("#deliveryPricingEnabled").check();
+          await page.locator("#deliveryFeeBase").fill("5000");
+          await page.locator("#addDeliveryZone").click();
+          await page.locator('[name="zoneName"]').fill("Centro");
+          await page.locator('[name="zoneFee"]').fill("2500");
+          await page.locator('#deliverySettings button[type="submit"]').click();
+          await page.getByText("Tarifas de domicilio guardadas.", { exact: true }).waitFor();
+          const fees = await page.evaluate(() => JSON.parse(localStorage.getItem("barrio-ice-visual-menu")).deliveryPricing);
+          assert.equal(fees.base, 5000);
+          assert.deepEqual(fees.zoneFees, { centro: 2500 });
+          await page.locator("#closeOrderSettings").click();
+          await page.evaluate((value) => localStorage.setItem("barrio-ice-visual-menu", value), ownerConfig);
+          await page.evaluate(() => {
+            const id = "MESA-PRUEBA";
+            const order = { id, estado: "Nuevo", mesa: { label: "7", kind: "mesa" }, nombre: "Prueba", pago: "Caja", total: 12000,
+              items: [{ n: "Granizado de prueba", q: 1, s: "Pequeño" }] };
+            const kitchenKey = "barrio-ice-visual-kitchen";
+            localStorage.setItem(kitchenKey, JSON.stringify([order]));
+            const orderKey = "barrio-ice-visual-orders";
+            const saved = JSON.parse(localStorage.getItem(orderKey) || "[]");
+            localStorage.setItem(orderKey, JSON.stringify([{ ...order, canal: "local_qr", entrega: { tipo: "local_qr" }, cliente: { nombre: "Prueba" } }, ...saved]));
+            for (const key of [kitchenKey, orderKey]) window.dispatchEvent(new StorageEvent("storage", { key }));
+          });
+          await page.locator('[data-admin-tab="kitchen"]').click();
+          await page.locator('[data-order-id="MESA-PRUEBA"] [data-kitchen-state="Preparando"]').click();
+          await page.locator('[data-order-id="MESA-PRUEBA"] [data-kitchen-state="Listo"]').waitFor();
+          assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("barrio-ice-visual-tracking"))["MESA-PRUEBA"].estado), "Preparando");
+          await page.evaluate((value) => {
+            window.__barrioAdminE2E.replaceOrders(JSON.parse(value));
+            localStorage.removeItem("barrio-ice-visual-kitchen");
+            window.dispatchEvent(new StorageEvent("storage", { key: "barrio-ice-visual-kitchen" }));
+            const key = "barrio-ice-visual-tracking";
+            const saved = JSON.parse(localStorage.getItem(key) || "{}");
+            delete saved["MESA-PRUEBA"];
+            localStorage.setItem(key, JSON.stringify(saved));
+          }, ownerOrders);
+          await page.locator('[data-admin-tab="settings"]').click();
+          await page.locator("#editSitePages").click();
+          const editor = page.locator("#sitePagesDialog");
+          await editor.waitFor();
+          const editorActions = await editor.evaluate((dialog) => {
+            const rect = dialog.getBoundingClientRect();
+            const button = dialog.querySelector("#saveSitePages").getBoundingClientRect();
+            return { fits: rect.top >= 0 && rect.bottom <= innerHeight + 1 && rect.right <= innerWidth + 1,
+              buttonVisible: button.top >= 0 && button.bottom <= innerHeight + 1 };
+          });
+          assert.deepEqual(editorActions, { fits: true, buttonVisible: true });
+          await editor.getByLabel("Nombre para Sedes").fill("Visítanos");
+          await editor.getByRole("button", { name: "Subir Sedes" }).click();
+          await editor.locator('[data-tab="eventos"] [data-site-active]').uncheck();
+          await editor.getByRole("button", { name: "Añadir sede" }).click();
+          const venue = editor.locator(".site-location-row").last();
+          await venue.getByLabel("Nombre").fill("Sede de prueba");
+          await venue.getByLabel("Dirección").fill("Dirección de prueba");
+          await venue.getByLabel("Horarios").fill("Martes a domingo");
+          await venue.getByLabel("Teléfono", { exact: true }).fill("601 234 5678");
+          await venue.getByLabel("WhatsApp").fill("300 000 0000");
+          await venue.getByLabel("Enlace del mapa").fill("https://maps.google.com/?q=ubicacion%20de%20prueba");
+          await venue.getByLabel("Enlace de la foto").fill(address.replace(/^http:/, "https:") + "/assets/brand/logo-dark.webp");
+          await venue.getByLabel("Publicar sede").check();
+          await editor.getByRole("button", { name: "Guardar y publicar" }).click();
+          await page.getByText("Cambios publicados.", { exact: true }).waitFor();
+          const withPublishedPages = await page.evaluate(() => JSON.parse(localStorage.getItem("barrio-ice-visual-menu")));
+          assert.deepEqual(withPublishedPages.siteNavigation.map((tab) => tab.id), ["home", "sedes", "carta", "eventos"]);
+          assert.equal(withPublishedPages.siteNavigation[3].active, false);
+          assert.equal(withPublishedPages.locations.at(-1).whatsapp, "573000000000");
+          assert.deepEqual(withPublishedPages.precios, JSON.parse(ownerConfig).precios);
+          const storePage = await context.newPage();
+          storePage.on("pageerror", error => errors.push(error.stack || error.message));
+          await storePage.route("https://127.0.0.1:**/assets/brand/logo-dark.webp", (route) => route.fulfill({
+            contentType: "image/webp", path: path.join(root, "assets/brand/logo-dark.webp"),
+          }));
+          await interceptFirebase(storePage);
+          await storePage.goto(address + "/?e2e=1&intro=0#sedes", { waitUntil: "domcontentloaded" });
+          await storePage.locator("#locationsTitle").waitFor();
+          assert.equal(await storePage.locator("#locationsTitle").textContent(), "Visítanos");
+          assert.equal(await storePage.getByRole("heading", { name: "Sede de prueba" }).count(), 1);
+          const venueCard = storePage.locator(".store-location").filter({ hasText: "Sede de prueba" });
+          assert.equal(await venueCard.getByRole("link", { name: /Ver en el mapa/ }).getAttribute("target"), "_blank");
+          assert.equal(await venueCard.getByRole("link", { name: /Llamar/ }).getAttribute("href"), "tel:6012345678");
+          assert.equal(await venueCard.getByRole("link", { name: /WhatsApp/ }).getAttribute("href"), "https://wa.me/573000000000");
+          await venueCard.locator("img").scrollIntoViewIfNeeded();
+          await storePage.waitForFunction(() => !!document.querySelector("#storeLocations img")?.naturalWidth);
+          assert.equal(await storePage.locator('#storeNav [href="#eventos"]').count(), 0);
+          await storePage.evaluate(() => { location.hash = "#eventos"; });
+          await storePage.waitForURL((url) => url.hash === "#inicio");
+          assert.equal(new URL(storePage.url()).hash, "#inicio");
+          assert.equal(await storePage.locator("#eventos").isVisible(), false);
+          await storePage.close();
+          await editor.getByRole("button", { name: "Cerrar editor" }).click();
+          await page.evaluate((value) => localStorage.setItem("barrio-ice-visual-menu", value), ownerConfig);
+          await page.locator('[data-admin-tab="menu"]').click();
+          await page.locator("#editCatalogV3").click();
+          const catalogEditor = page.locator("#catalogEditor");
+          await catalogEditor.getByRole("button", { name: "Categorías", exact: true }).click();
+          await catalogEditor.getByRole("button", { name: "Nueva categoría" }).click();
+          const editorEntry = page.locator("#catalogEntryEditor");
+          await editorEntry.getByLabel("Nombre").fill("Selección de prueba");
+          await editorEntry.getByLabel("Ícono o emoji").fill("🧊");
+          await editorEntry.getByLabel("Color", { exact: true }).fill("#7722cc");
+          await editorEntry.getByRole("button", { name: "Aplicar a la carta" }).click();
+          await catalogEditor.getByRole("button", { name: "Productos", exact: true }).click();
+          await catalogEditor.getByRole("button", { name: "Nuevo producto" }).click();
+          await editorEntry.getByLabel("Nombre").fill("Producto de prueba");
+          await editorEntry.locator('select[name="category"]').selectOption({ label: "Selección de prueba" });
+          await editorEntry.getByLabel("Visible en la carta").check();
+          await editorEntry.getByLabel("Solo mayores de 18").check();
+          await editorEntry.getByLabel("Popular", { exact: true }).check();
+          await editorEntry.getByLabel("Presentación", { exact: true }).first().fill("Media");
+          await editorEntry.getByLabel("Precio fijo en COP").first().fill("31000");
+          await editorEntry.getByRole("button", { name: "Añadir presentación" }).click();
+          await editorEntry.getByLabel("Presentación", { exact: true }).last().fill("Botella");
+          await editorEntry.getByLabel("Precio fijo en COP").last().fill("57000");
+          await editorEntry.getByRole("button", { name: "Aplicar a la carta" }).click();
+          const row = catalogEditor.locator("[data-product-id]").filter({ hasText: "Producto de prueba" });
+          await row.locator('input[name="picked"]').check();
+          await catalogEditor.locator('select[name="bulkPresentation"]').selectOption("Botella");
+          await catalogEditor.getByLabel("Nuevo precio en COP").fill("58000");
+          await catalogEditor.getByRole("button", { name: "Cambiar precios" }).click();
+          await catalogEditor.getByRole("button", { name: "Duplicar", exact: true }).click();
+          await catalogEditor.getByRole("button", { name: "Guardar carta" }).click();
+          await catalogEditor.getByText("Carta publicada.", { exact: true }).waitFor();
+          const published = await page.evaluate(() => JSON.parse(localStorage.getItem("barrio-ice-visual-menu")));
+          assert.equal(published.bebidas.find((entry) => entry.n === "Producto de prueba").presentations[1].price, 58000);
+          assert.equal(published.bebidas.find((entry) => entry.n === "Producto de prueba · copia").active, false);
+          assert.deepEqual(published.precios, JSON.parse(ownerConfig).precios);
+          const customer = await context.newPage();
+          await interceptFirebase(customer);
+          customer.on("pageerror", (error) => errors.push(error.stack || error.message));
+          await customer.goto(address + "/?e2e=1&intro=0#carta", { waitUntil: "domcontentloaded" });
+          const chip = customer.getByRole("button", { name: /Selección de prueba/ });
+          await chip.click();
+          const product = customer.locator("[data-catalog-card]").filter({ hasText: "Producto de prueba" });
+          assert.equal(await product.count(), 1);
+          assert.match(await product.innerText(), /Popular/);
+          await product.getByRole("button", { name: "Aumentar cantidad" }).click();
+          await product.getByRole("button", { name: /Botella/ }).click();
+          assert.equal(await product.locator(".selection-badge b").innerText(), "2");
+          await customer.locator("#cartTop").click();
+          await customer.locator("#ageBox").waitFor();
+          assert.match(await customer.locator("#lines").innerText(), /Botella/);
+          assert.match(await customer.locator("#lines").innerText(), /58\.000/);
+          await customer.close();
+          await catalogEditor.getByRole("button", { name: "Cerrar editor" }).click();
+          await page.evaluate((value) => localStorage.setItem("barrio-ice-visual-menu", value), ownerConfig);
+          await page.reload({ waitUntil: "domcontentloaded" });
+          await page.waitForFunction(() => !!window.__barrioAdminE2E);
+          await openAdmin();
+          await page.evaluate((value) => window.__barrioAdminE2E.replaceOrders(JSON.parse(value)), ownerOrders);
+          await page.locator('[data-admin-tab="settings"]').click();
           await page.locator("#themeSetting").selectOption("navidad");
           await page.locator('[data-feature="armador"]').uncheck();
           await page.locator("#promoSetting").fill("Mensaje de prueba");
@@ -1174,7 +1483,7 @@ const server = http.createServer((request, response) => {
             () => JSON.parse(localStorage.getItem("barrio-ice-visual-menu") || "{}").dias?.["3"],
           );
           assert.ok(availability?.includes(flavorName), "el sabor debe publicarse para el miércoles");
-          await page.goto(address + "/?e2e=1&intro=0", { waitUntil: "domcontentloaded" });
+          await page.goto(address + "/?e2e=1&intro=0#carta", { waitUntil: "domcontentloaded" });
           await page.waitForFunction(() => !!window.__barrio?.store?.ready);
           const flavorCard = page.locator(".flavor").filter({ hasText: flavorName });
           await flavorCard.waitFor();
@@ -1182,7 +1491,7 @@ const server = http.createServer((request, response) => {
           await flavorCard.locator(`[data-flavor="${flavorName}"]`).first().click();
           assert.ok(await page.locator("#biXBuilder .bi-x-cup-black").count() > 0);
           if (await page.locator("#promoDialog").isVisible()) await page.locator("#promoConfirm").click();
-          await page.getByRole("button", { name: /Mi pedido/ }).click();
+          await page.locator("#fab").click();
           assert.equal(await page.locator("#ageBox").isVisible(), true);
           await page.locator("#name").fill("Cliente Prueba");
           await page.locator("#phone").fill("3001234567");
@@ -1225,7 +1534,7 @@ const server = http.createServer((request, response) => {
             "el documento público de seguimiento no debe incluir datos personales",
           );
           await page.waitForFunction(
-            () => !document.getElementById("trackingCopy")?.textContent.includes("Buscando"),
+            () => Boolean(document.querySelector("#steps .step.active")),
           );
           const trackingText = await page.locator("#trackingCopy, #trackingMeta").allTextContents();
           assert.match(
@@ -1239,9 +1548,10 @@ const server = http.createServer((request, response) => {
             }))),
           );
           assert.doesNotMatch(trackingText.join(" "), /3001234567|Prueba/);
+          assert.match(await page.locator("#trackingPhrase").innerText(), /barrio|fresquito/);
           assert.deepEqual(
             await page.locator("#steps .step span").allTextContents(),
-            ["Nuevo", "Preparando", "Listo", "En camino", "Entregado"],
+            ["Nuevo", "Preparando", "Listo", "Entregado", "Pagado"],
             "el cliente debe poder ver cada estado del pedido",
           );
         }
@@ -1289,9 +1599,10 @@ const server = http.createServer((request, response) => {
               quality: 76,
             });
         }
-        await page.close();
+        await context.close();
       }
-    }    assert.deepEqual(
+    }
+    assert.deepEqual(
       errors,
       [],
       "la página no debe generar errores de JavaScript",

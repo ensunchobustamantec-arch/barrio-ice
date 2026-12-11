@@ -99,6 +99,9 @@
         <button class="tab" data-admin-tab="orders" role="tab" type="button">
           Pedidos<span id="newBadge" class="badge"></span>
         </button>
+        <button class="tab" data-admin-tab="kitchen" role="tab" type="button" hidden>
+          Cocina<span id="kitchenBadge" class="badge"></span>
+        </button>
         <button class="tab" data-admin-tab="menu" role="tab" type="button">
           Menú
         </button>
@@ -114,10 +117,182 @@
       </nav>
       <main id="adminView" tabindex="-1"></main>
     </div>
+    <dialog id="sitePagesDialog" class="site-editor" aria-labelledby="siteEditorTitle">
+      <form id="sitePagesForm">
+        <header class="site-editor-bar">
+          <h2 id="siteEditorTitle">Navegación y sedes</h2>
+          <button id="closeSiteEditor" class="secondary" type="button" aria-label="Cerrar editor">×</button>
+        </header>
+        <div class="site-editor-body">
+          <section aria-labelledby="siteNavTitle">
+            <h3 id="siteNavTitle">Menú de la tienda</h3>
+            <p>Cambia los nombres, usa las flechas para ordenar y elige qué secciones publicar.</p>
+            <ol id="siteNavigationRows" class="site-editor-rows"></ol>
+          </section>
+          <section aria-labelledby="siteLocationsTitle">
+            <h3 id="siteLocationsTitle">Sedes</h3>
+            <p>Los clientes solo ven las sedes que marques como publicadas.</p>
+            <div id="siteLocationRows" class="site-editor-rows"></div>
+            <p id="siteLocationsEmpty" class="muted">Todavía no hay sedes registradas.</p>
+            <button id="addSiteLocation" class="secondary" type="button">Añadir sede</button>
+          </section>
+        </div>
+        <div class="site-editor-bar site-editor-save">
+          <span id="sitePagesStatus" class="saved" role="status"></span>
+          <button id="saveSitePages" class="primary" type="submit">Guardar y publicar</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="brandPhraseEditor" class="site-editor brand-phrase-editor" aria-labelledby="brandPhraseEditorTitle">
+      <form id="brandPhraseForm">
+        <header class="site-editor-bar">
+          <h2 id="brandPhraseEditorTitle">Frases del barrio</h2>
+          <button id="closeBrandPhraseEditor" class="secondary" type="button" aria-label="Cerrar editor de frases">×</button>
+        </header>
+        <div class="site-editor-body">
+          <div class="phrase-editor-tools">
+            <label class="field"><span>Dónde aparecen</span><select id="brandPhraseFilter"></select></label>
+            <button class="secondary" type="button" id="addBrandPhrase">Añadir frase</button>
+          </div>
+          <p id="brandPhraseEmpty" class="muted" hidden>No hay frases en esta sección.</p>
+          <ul id="brandPhraseRows" class="site-editor-rows phrase-editor-list"></ul>
+          <template id="brandPhraseRow">
+            <li class="site-editor-row phrase-editor-row">
+              <label class="field"><span>Frase</span><input name="text" required></label>
+              <label class="field"><span>Ubicación</span><select name="place"></select></label>
+              <label class="check"><input name="active" type="checkbox"> Activa</label>
+              <button class="secondary danger-action" type="button" data-remove-phrase>Quitar</button>
+            </li>
+          </template>
+        </div>
+        <footer class="site-editor-bar site-editor-save">
+          <span id="brandPhraseStatus" class="saved" role="status"></span>
+          <button id="saveBrandPhrases" class="primary" type="submit">Guardar frases</button>
+        </footer>
+      </form>
+    </dialog>
+
+    <dialog id="campaignEditor" class="site-editor campaign-editor" aria-labelledby="campaignEditorTitle">
+      <header class="site-editor-bar">
+        <h2 id="campaignEditorTitle">Eventos y promos</h2>
+        <button id="closeCampaignEditor" class="secondary" type="button" aria-label="Cerrar editor de eventos">×</button>
+      </header>
+      <div class="site-editor-body">
+        <div id="campaignListView">
+          <ul class="site-editor-rows" id="campaignList"></ul>
+          <p id="campaignListEmpty" class="muted">Todavía no tienes eventos ni promos temporales.</p>
+          <button id="addCampaign" class="primary" type="button">Crear evento o promo</button>
+        </div>
+        <form id="campaignForm" hidden>
+          <h3 id="campaignFormTitle">Nuevo evento o promo</h3>
+          <label class="field"><span>Título</span><input name="title" required></label>
+          <label class="field"><span>Descripción</span><textarea name="description" rows="4" required></textarea></label>
+          <div class="campaign-editor-grid">
+            <label class="field"><span>Tipo</span><select name="type"><option value="evento">Evento</option><option value="promo">Promo temporal</option><option value="rifa" disabled>Rifa (desactivada)</option></select></label>
+            <label class="field"><span>Imagen (enlace HTTPS)</span><input name="image" type="url" placeholder="https://" autocomplete="off"></label>
+            <label class="field"><span>Fecha de inicio</span><input name="startsOn" type="date" aria-describedby="campaignDatesHelp" required></label>
+            <label class="field"><span>Fecha de fin</span><input name="endsOn" type="date" aria-describedby="campaignDatesHelp" required></label>
+          </div>
+          <p class="muted" id="campaignDatesHelp">Hora de Colombia. Se muestra hasta el final de la fecha de fin.</p>
+          <fieldset class="site-editor-row campaign-action-fields">
+            <legend>Botón de acción (opcional)</legend>
+            <div class="campaign-editor-grid">
+              <label class="field"><span>Texto del botón</span><input name="ctaLabel" placeholder="Ej. Ver la carta"></label>
+              <label class="field"><span>Enlace del botón</span><input name="ctaHref" placeholder="Ej. #carta" autocomplete="off" aria-describedby="campaignActionHelp"></label>
+            </div>
+            <p class="muted" id="campaignActionHelp">Usa #inicio, #carta, #sedes, #eventos o un enlace HTTPS.</p>
+          </fieldset>
+          <div id="campaignPublish" class="campaign-publish">
+            <label class="check"><input name="active" type="checkbox"> Activo</label>
+            <label class="check"><input name="featured" type="checkbox"> Destacar en Home</label>
+            <label class="check"><input name="requiresPromo" type="checkbox"> Mostrar solo si hay 2x1</label>
+          </div>
+          <p id="campaignRaffleHelp" class="notice" hidden>Las rifas están desactivadas.</p>
+        </form>
+      </div>
+      <footer class="site-editor-bar site-editor-save">
+        <span id="campaignEditorStatus" class="saved" role="status"></span>
+        <button id="backCampaignList" class="secondary" type="button" hidden>Volver</button>
+        <button id="removeCampaign" class="secondary danger-action" type="button" hidden>Eliminar</button>
+        <button id="saveCampaign" class="primary" type="submit" form="campaignForm" hidden>Guardar</button>
+      </footer>
+    </dialog>
+
+    <dialog id="orderSettingsDialog" class="site-editor order-settings" aria-labelledby="orderSettingsTitle">
+      <header class="site-editor-bar">
+        <h2 id="orderSettingsTitle">Mesas y domicilios</h2>
+        <button id="closeOrderSettings" class="secondary" type="button" aria-label="Cerrar edición de mesas">×</button>
+      </header>
+      <div id="orderSettingsForms" class="site-editor-body">
+        <form id="tablesSettings">
+          <h3>Mesas y zonas con QR</h3>
+          <p>Guarda cada mesa antes de descargar el QR. Si lo cambias, vuelve a imprimirlo.</p>
+          <div id="tableRows" class="site-editor-rows"></div>
+          <div class="catalog-row-actions">
+            <button id="newTable" class="secondary" type="button">Añadir mesa o zona</button>
+            <button id="tableSubmit" class="primary" type="submit">Guardar mesas</button>
+          </div>
+        </form>
+        <form id="deliverySettings">
+          <h3>Tarifas de domicilio</h3>
+          <label class="check"><input id="deliveryPricingEnabled" type="checkbox"> Incluir el domicilio en el total</label>
+          <label class="field"><span>Tarifa general en COP</span><input id="deliveryFeeBase" type="number" min="0" max="100000" step="1" inputmode="numeric"></label>
+          <div id="deliveryZones"></div>
+          <div class="catalog-row-actions">
+            <button id="addDeliveryZone" class="secondary" type="button">Añadir tarifa por barrio</button>
+            <button class="primary" type="submit">Guardar tarifas</button>
+          </div>
+        </form>
+      </div>
+      <footer class="site-editor-bar"><span id="orderSettingsStatus" class="saved" role="status"></span></footer>
+    </dialog>
+
+    <dialog id="catalogEditor" class="site-editor catalog-editor" aria-labelledby="catalogEditorTitle">
+      <header class="site-editor-bar">
+        <h2 id="catalogEditorTitle">Carta y presentaciones</h2>
+        <button class="secondary" data-catalog-action="close" type="button" aria-label="Cerrar editor">×</button>
+      </header>
+      <div class="site-editor-body catalog-editor-body">
+        <div class="catalog-editor-tabs" aria-label="Editar la carta">
+          <button class="secondary" data-catalog-view="products" type="button" aria-pressed="true">Productos</button>
+          <button class="secondary" data-catalog-view="categories" type="button" aria-pressed="false">Categorías</button>
+        </div>
+        <div id="catalogEditorList"></div>
+        <details class="catalog-editor-warning">
+          <summary>Advertencia de bebidas alcohólicas</summary>
+          <label class="field"><span>Texto visible en la tienda</span><textarea id="editAlcoholWarning" maxlength="220" rows="3"></textarea></label>
+        </details>
+      </div>
+      <footer class="site-editor-bar site-editor-save">
+        <span id="catalogEditorStatus" class="saved" role="status"></span>
+        <button class="secondary" data-catalog-action="backup" type="button">Descargar respaldo</button>
+        <button class="primary" data-catalog-action="save" type="button">Guardar carta</button>
+      </footer>
+    </dialog>
+    <dialog id="catalogEntryEditor" class="site-editor" aria-labelledby="catalogEntryTitle">
+      <form id="catalogEntryForm">
+        <header class="site-editor-bar">
+          <h2 id="catalogEntryTitle"></h2>
+          <button class="secondary" data-entry-action="close" type="button" aria-label="Cerrar ficha">×</button>
+        </header>
+        <div id="catalogEntryFields" class="site-editor-body"></div>
+        <footer class="site-editor-bar site-editor-save">
+          <span id="catalogEntryStatus" class="saved" role="status"></span>
+          <button id="discardCatalogEntry" class="secondary" data-entry-action="delete" type="button">Eliminar</button>
+          <button class="primary" type="submit">Aplicar a la carta</button>
+        </footer>
+      </form>
+    </dialog>
 
     <script src="/shared/daily-pricing.js"></script>
+    <script src="/shared/catalog.js"></script>
+    <script src="/shared/order-channels.js"></script>
     <script src="/pricing.js"></script>
     <script src="/shared/menu-schema.js"></script>
+    <script src="/shared/site-pages.js"></script>
+    <script src="/shared/campaigns.js"></script>
+    <script src="/shared/brand-phrases.js"></script>
     <script src="/shared/features.js"></script>
     <script src="/shared/whatsapp.js"></script>
     <script src="/admin/new-order-notice.js"></script>
@@ -126,6 +301,13 @@
     <script src="/admin/xlsx-export.js"></script>
     <script src="/admin/pos.js"></script>
     <script src="/admin/daily-pricing-editor.js"></script>
+    <script src="/admin/site-settings.js"></script>
+    <script src="/admin/campaign-editor.js"></script>
+    <script src="/admin/brand-phrase-editor.js"></script>
+    <script src="/admin/table-qr.js"></script>
+    <script src="/admin/kitchen.js"></script>
+    <script src="/admin/order-settings.js"></script>
+    <script src="/admin/catalog-editor.js"></script>
     <script type="module" src="/admin/admin.js"></script>
   </body>
 </html>

@@ -36,7 +36,17 @@ const fakeStore = `class Store {
     await window.recordTestOrder(JSON.parse(JSON.stringify(order)));
     return 'audit-order-123456789012345';
   }
-  watchTracking(id, cb) { cb({estado:'Nuevo',tipo:'domicilio',nombreCorto:'Prueba'}); return ()=>{}; }
+  async createCatalogOrder(items, quote, customer, options) {
+    const response = await fetch('/api/catalog-order', { method:'POST', headers:{'Content-Type': 'application/json'},
+      body: JSON.stringify({items, quote, customer, ...options}) });
+    return response.json();
+  }
+  watchTracking(id, cb) {
+    const table = id.startsWith('qr-');
+    const emit = (estado) => cb(table ? {estado, tipo:'local_qr', mesa:{label:'7',kind:'mesa'}} : {estado, tipo:'domicilio', nombreCorto:'Prueba'});
+    emit('Nuevo'); window.__advanceTracking = emit;
+    return ()=>{ delete window.__advanceTracking; };
+  }
 }`;
 async function screenshot(page, name) { await page.screenshot({ path: path.join(output, name + ".jpg"), type: "jpeg", quality: 78 }); }
 async function main() {
@@ -83,6 +93,38 @@ async function main() {
       assert.equal(await page.locator('#heroStage .frozen-cup, #heroStage .hero-products').count(), 0, 'No added drinks underneath the logo');
       assert.match(await page.locator('.hero-logo').getAttribute('src'), /\/logo-dark\.webp$/);
       await screenshot(page, `${width}x${height}-inicio`);
+      if ([360, 1366].includes(width)) {
+        const nav = page.locator("#storeNav");
+        const toggle = page.locator("#storeNavToggle");
+        const compact = width < 940;
+        assert.equal(await nav.isVisible(), !compact);
+        if (compact) {
+          await toggle.click();
+          assert.equal(await toggle.getAttribute("aria-expanded"), "true");
+          await nav.getByRole("link", { name: "Sedes" }).focus();
+          await page.keyboard.press("Escape");
+          assert.equal(await nav.isVisible(), false);
+          assert.equal(await toggle.evaluate(node => node === document.activeElement), true);
+          await toggle.click();
+        }
+        assert.equal(await nav.locator('[aria-current="page"]').innerText(), "Home");
+        await nav.getByRole("link", { name: "Sedes" }).click();
+        await page.waitForURL((url) => url.hash === "#sedes");
+        await page.locator("#locationsEmpty").waitFor();
+        assert.equal(await page.locator(".hero-logo").isVisible(), false);
+        assert.equal(await page.locator("#catalogo").isVisible(), false);
+        assert.equal(await page.locator("#locationsTitle").evaluate(node => node === document.activeElement), true);
+        await page.goBack();
+        await page.locator(".hero-logo").waitFor();
+        assert.equal(await nav.locator('[aria-current="page"]').textContent(), "Home");
+        if (compact) await toggle.click();
+        await nav.getByRole("link", { name: "Eventos" }).click();
+        await page.locator("#eventsEmpty").waitFor();
+        await page.locator("#storeHeader .brand").click();
+        await page.locator(".hero-logo").waitFor();
+      }
+      await page.locator('.hero a[href="#catalogo"]').click();
+      await page.locator("#catalogSearch").waitFor();
       await page.locator("#catalogSearch").fill("limon");
       assert.equal(await page.locator("#flavors .flavor:visible").count(), 1);
       await page.locator("#clearSearch").click();
@@ -229,6 +271,8 @@ async function main() {
     await page.goto(`http://127.0.0.1:${server.address().port}/?e2e=1`);
     await page.waitForFunction(() => !!window.__barrio && document.querySelectorAll("#flavors .flavor").length === 3);
     assert.equal(await page.locator(".hero-logo").evaluate(node => getComputedStyle(node).animationName), "none");
+    await page.locator("#storeNavToggle").click();
+    await page.locator('#storeNav a[href="#carta"]').click();
     await page.locator("#catalogSearch").fill("limon");
     await page.evaluate(() => { window.__barrio.menu.cat[1].active = false; window.__barrio.render(); });
     assert.equal(await page.locator("#flavors .flavor:visible").count(), 0);
@@ -241,12 +285,16 @@ async function main() {
       window.__barrio.render();
     });
     assert.equal(await page.locator("#combosSection").isVisible(), false);
-    assert.equal(await page.locator("#campaignSection").isVisible(), true);
+    await page.locator("#storeNavToggle").click();
+    await page.locator('#storeNav a[href="#inicio"]').click();
+    await page.locator("#campaignSection").waitFor();
     await page.evaluate(() => {
       for (const key of Object.keys(window.__barrio.menu.promos)) window.__barrio.menu.promos[key] = false;
       window.__barrio.render();
     });
     assert.equal(await page.locator("#campaignSection").isVisible(), false);
+    await page.locator("#storeNavToggle").click();
+    await page.locator('#storeNav a[href="#carta"]').click();
     await page.locator('#flavors [data-flavor="Limón"][data-size="0"]').click();
     await page.locator("#cartTop").click();
     await page.locator("#name").fill("Prueba GPS");
@@ -282,8 +330,64 @@ async function main() {
     assert.match(gpsOnlyMessage, /Bancolombia/);
     assert.doesNotMatch(JSON.stringify(await extra.storageState()), /8\.75|-75\.88|latitude|longitude/);
     assert.deepEqual(extraErrors, []);
-    await extra.close();
+    const deepLink = await browser.newPage({ serviceWorkers: "block", reducedMotion: "reduce" });
+    await deepLink.addInitScript(() => sessionStorage.setItem("barrioice_intro_session", "1"));
+    await deepLink.route("**/store-firebase.js", (route) => route.fulfill({
+      contentType: "text/javascript", body: fakeStore.replace("setTimeout(()=>cb(data),40)",
+        'data.siteNavigation = [{id:"home",active:false},{id:"carta",active:false}]; setTimeout(()=>cb(data),300)'),
+    }));
+    await deepLink.goto(`http://127.0.0.1:${server.address().port}/?e2e=1#sabores`, { waitUntil: "domcontentloaded" });
+    assert.equal(await deepLink.locator("#catalogo").isVisible(), false, "A direct disabled route must not flash its contents");
+    await deepLink.waitForURL((url) => url.hash === "#inicio");
+    assert.equal(await deepLink.locator("#homeFallback").isVisible(), true);
+    assert.equal(await deepLink.locator(".hero-logo").isVisible(), false);
+    assert.equal(await deepLink.locator("#cartTop").isDisabled(), true);
+    assert.deepEqual(await deepLink.locator("#storeNav a").allTextContents(), ["Sedes", "Eventos"]);
+    await deepLink.close();
     console.log("PASS realtime availability, promo visibility, reduced motion, +18, GPS-only and no coordinate persistence");
+
+    const tablePage = await extra.newPage();
+    const tableErrors = [], submissions = [];
+    tablePage.on("pageerror", (error) => tableErrors.push(error.message));
+    tablePage.on("request", (request) => { if (new URL(request.url()).hostname.includes("whatsapp")) tableErrors.push("El QR abrió WhatsApp"); });
+    const validToken = "a".repeat(32);
+    await tablePage.route("**/api/catalog-order*", async (route) => {
+      if (route.request().method() === "GET") {
+        const token = new URL(route.request().url()).searchParams.get("qr");
+        return token === validToken ? route.fulfill({ json: { mesa: { id: "mesa-7", label: "7", kind: "mesa", sede: "" } } })
+          : route.fulfill({ status: 404, json: { code: "invalid-table" } });
+      }
+      submissions.push(route.request().postDataJSON());
+      return route.fulfill({ status: 201, json: { id: "qr-pedido-ficticio", canal: "local_qr" } });
+    });
+    const tableUrl = `http://127.0.0.1:${server.address().port}/?canal=local&mesa=mesa-7&qr=`;
+    await tablePage.goto(tableUrl + "b".repeat(32) + "#carta");
+    await tablePage.locator("#leaveTable").waitFor();
+    assert.equal(await tablePage.locator("#send").isDisabled(), true);
+    await tablePage.goto(tableUrl + validToken + "#carta");
+    await tablePage.getByText("Estás en la mesa 7").waitFor();
+    await tablePage.locator('#flavors [data-flavor="Mora"][data-size="0"]').click();
+    await tablePage.locator("#cartTop").click();
+    await tablePage.locator("#name").fill("Cliente QR");
+    for (const field of ["phoneField", "deliveryField", "addressBox", "useLocation", "notesField", "cashBox"]) {
+      assert.equal(await tablePage.locator("#" + field).isVisible(), false, field);
+    }
+    assert.deepEqual(await tablePage.locator("#payment option").allTextContents(), ["Caja", "Nequi", "Llaves Bre-B", "Bancolombia"]);
+    await tablePage.locator("#send").click();
+    await tablePage.locator("#tracking").waitFor();
+    assert.equal(submissions.length, 1);
+    assert.equal(submissions[0].canal, "local_qr");
+    assert.equal(submissions[0].customer.method, "Caja");
+    assert.equal(submissions[0].customer.phone, "");
+    assert.equal(await tablePage.locator("#cartTop").isVisible(), false);
+    assert.match(await tablePage.locator("#trackingCopy").innerText(), /Nuevo · Mesa 7/);
+    await tablePage.evaluate(() => window.__advanceTracking("Preparando"));
+    assert.equal(await tablePage.locator(".step.current span").innerText(), "Preparando");
+    await tablePage.goBack();
+    await tablePage.locator("#cartTop").waitFor();
+    assert.deepEqual(tableErrors, []);
+    await extra.close();
+    console.log("PASS QR workflow on mobile: rejected invalid table, ordered in-app and tracked the order.");
     }
 
     const offline = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: "allow" });
@@ -298,6 +402,7 @@ async function main() {
     await offlinePage.reload({ waitUntil: "domcontentloaded" });
     await offlinePage.waitForFunction(() => !!window.__barrio && document.querySelectorAll("#flavors .flavor").length === 3);
     assert.equal(await offlinePage.locator(".hero-logo").evaluate(node => node.complete && node.naturalWidth > 1), true);
+    await offlinePage.locator('.hero a[href="#catalogo"]').click();
     await offlinePage.locator('#flavors [data-flavor="Mora"][data-size="0"]').click();
     await offlinePage.locator("#cartTop").click();
     await offlinePage.locator("#name").fill("Prueba sin conexión");
