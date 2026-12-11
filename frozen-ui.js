@@ -42,7 +42,7 @@
     });
     document.querySelectorAll('.cart-line:not([data-frozen])').forEach(line => {
       line.dataset.frozen = '1';
-      if (!/granizado/i.test(line.textContent)) return;
+      if (!/granizado|mitad y mitad/i.test(line.textContent)) return;
       const text = line.textContent;
       const flavor = [...document.querySelectorAll('.flavor')].find(card => text.includes(card.querySelector('h3')?.textContent));
       const color = flavor ? getComputedStyle(flavor).getPropertyValue('--flavor').trim() : '#5bc0eb';
@@ -50,7 +50,7 @@
     });
   }
   document.addEventListener('barrio:render', decorate);
-  document.addEventListener('barrio:draw', decorate);
+  document.addEventListener('barrio:draw', () => queueMicrotask(decorate));
   decorate();
   const panel = document.getElementById('adminView');
   if (panel) new MutationObserver(() => {

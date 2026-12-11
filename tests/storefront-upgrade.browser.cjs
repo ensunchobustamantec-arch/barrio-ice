@@ -104,6 +104,7 @@ async function main() {
       assert.equal(await page.locator("#fab").getAttribute("hidden"), null);
       await page.locator("#cartTop").click();
       await page.waitForTimeout(400);
+      assert.equal(await page.locator("#lines > .cart-line > .frozen-cup").count(), 1, "Cart artwork survives the final redraw");
       const dock = await page.locator("#send").boundingBox();
       assert.ok(dock.y >= 0 && dock.y + dock.height <= height + 1, `${width}: send button outside viewport`);
       await page.locator('#lines [data-d="1"]').click();
