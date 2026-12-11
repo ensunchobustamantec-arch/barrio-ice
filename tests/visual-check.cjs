@@ -1394,6 +1394,7 @@ const server = http.createServer((request, response) => {
           await page.locator('[data-admin-tab="menu"]').click();
           await page.locator("#editCatalogV3").click();
           const catalogEditor = page.locator("#catalogEditor");
+          assert.equal(await catalogEditor.getByRole("button", { name: "Descargar respaldo" }).count(), 0);
           await catalogEditor.getByRole("button", { name: "Categorías", exact: true }).click();
           await catalogEditor.getByRole("button", { name: "Nueva categoría" }).click();
           const editorEntry = page.locator("#catalogEntryEditor");
@@ -1420,6 +1421,9 @@ const server = http.createServer((request, response) => {
           await catalogEditor.getByLabel("Nuevo precio en COP").fill("58000");
           await catalogEditor.getByRole("button", { name: "Cambiar precios" }).click();
           await catalogEditor.getByRole("button", { name: "Duplicar", exact: true }).click();
+          let downloadedBackup = false;
+          const detectDownload = () => { downloadedBackup = true; };
+          page.on("download", detectDownload);
           await catalogEditor.getByRole("button", { name: "Guardar carta" }).click();
           await catalogEditor.getByText("Carta publicada.", { exact: true }).waitFor();
           const published = await page.evaluate(() => JSON.parse(localStorage.getItem("barrio-ice-visual-menu")));
@@ -1443,6 +1447,8 @@ const server = http.createServer((request, response) => {
           assert.match(await customer.locator("#lines").innerText(), /Botella/);
           assert.match(await customer.locator("#lines").innerText(), /58\.000/);
           await customer.close();
+          page.off("download", detectDownload);
+          assert.equal(downloadedBackup, false, "Guardar la carta no debe descargar un respaldo");
           await catalogEditor.getByRole("button", { name: "Cerrar editor" }).click();
           await page.evaluate((value) => localStorage.setItem("barrio-ice-visual-menu", value), ownerConfig);
           await page.reload({ waitUntil: "domcontentloaded" });
