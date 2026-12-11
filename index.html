@@ -179,16 +179,20 @@
           <p class="lede">
             Granizados con sabor a esquina, gaseosas heladas y cervezas para
             soltar el calor de Montería.
+            <small class="hero-phrase" data-brand-phrase="hero" hidden></small>
           </p>
           <div class="buttons">
             <a class="primary" href="#catalogo" data-home-catalog-link>Pedir algo frío ↓</a
             ><button class="secondary" id="repeat" data-home-catalog-link>↻ Repetir mi pedido</button>
           </div>
-          <div class="promo-ticker" role="note" aria-label="2x1 en días seleccionados" data-home-catalog-link>
-            <div class="promo-ticker-track">
-              <span>2X1 EN DÍAS SELECCIONADOS <i>✦</i> CONSULTA LOS DÍAS ACTIVOS EN SABORES DE HOY <i>✦</i>&nbsp;</span>
-              <span aria-hidden="true">2X1 EN DÍAS SELECCIONADOS <i>✦</i> CONSULTA LOS DÍAS ACTIVOS EN SABORES DE HOY <i>✦</i>&nbsp;</span>
+          <div class="promo-ticker">
+            <div class="promo-ticker-window" role="note" aria-label="Novedades del barrio">
+              <div class="promo-ticker-track">
+                <span><b data-home-catalog-link>2X1 EN DÍAS SELECCIONADOS <i aria-hidden="true">✦</i> Consulta Sabores de hoy</b><b data-brand-phrase="ticker" hidden></b></span>
+                <span aria-hidden="true"><b data-home-catalog-link>2X1 EN DÍAS SELECCIONADOS <i>✦</i> Consulta Sabores de hoy</b><b data-brand-phrase="ticker" hidden></b></span>
+              </div>
             </div>
+            <button id="toggleBrandPhrases" class="ticker-pause" type="button" aria-label="Pausar la rotación de frases" hidden><span aria-hidden="true">Ⅱ</span></button>
           </div>
         </div>
       </section>
@@ -203,7 +207,8 @@
         <div class="catalog-tools-head"><div><span class="eyebrow">La carta del barrio</span><h2 id="catalogTitle" data-view-heading tabindex="-1">Encuentra tu frío</h2></div><button id="surpriseProduct" class="secondary" type="button" disabled>✦ Sorpréndeme</button></div>
         <div class="catalog-search"><label class="sr-only" for="catalogSearch">Buscar productos</label><input id="catalogSearch" type="search" placeholder="Busca un sabor, una bebida o un combo" autocomplete="off" /><button id="clearSearch" class="text-action" type="button" hidden>Limpiar</button></div>
         <p id="catalogAlcoholWarning" class="catalog-alcohol" hidden></p>
-        <p id="catalogResults" class="loading-result" role="status" aria-live="polite"><span class="skeleton-line" aria-hidden="true"></span><span class="catalog-sr-only">Cargando la carta…</span></p>
+        <p id="catalogResults" class="loading-result" role="status" aria-live="polite"><span class="skeleton-line" aria-hidden="true"></span><span class="catalog-sr-only">Cargando la carta…</span><small class="brand-context" data-brand-phrase="loading" aria-hidden="true" hidden></small></p>
+        <p id="catalogEmptyPhrase" class="brand-context" hidden><span data-brand-phrase="empty" hidden></span></p>
         <div id="catalogLoadError" class="notice" role="alert" hidden>No pudimos actualizar la carta. Revisa tu conexión y vuelve a intentarlo. <button id="retryCatalog" class="text-action" type="button">Reintentar</button></div>
       </section>
       <div class="catalog-filter-bar shell">
@@ -318,7 +323,7 @@
       <section id="eventos" class="section shell store-page" data-store-view="eventos" aria-labelledby="eventsTitle" hidden>
         <h2 id="eventsTitle" class="store-page-title" data-view-heading tabindex="-1">Eventos</h2>
         <div id="eventCards" class="campaign-cards"></div>
-        <p id="eventsEmpty" class="notice">Todavía no hay eventos publicados.</p>
+        <p id="eventsEmpty" class="notice">Todavía no hay eventos publicados. <small class="brand-context" data-brand-phrase="empty" hidden></small></p>
       </section>
       <section id="homeFallback" class="section shell store-page" aria-labelledby="fallbackTitle" hidden>
         <h2 id="fallbackTitle" class="store-page-title" tabindex="-1">Barrio Ice</h2>
@@ -327,6 +332,7 @@
       <div id="storeRouteLoading" class="shell store-route-loading" role="status" hidden>
         <span class="skeleton-line" aria-hidden="true"></span>
         <span class="catalog-sr-only">Consultando la sección…</span>
+        <p class="brand-context" data-brand-phrase="loading" aria-hidden="true" hidden></p>
       </div>
       <footer class="footer">
         <img
@@ -338,7 +344,8 @@
           loading="lazy"
         />
         <p>
-          Del barrio, bien helado. Granizados, gaseosas y cervezas en Montería.
+          Granizados, gaseosas y cervezas en Montería.
+          <small class="footer-phrase" data-brand-phrase="footer" hidden></small>
         </p>
         <div>
           <a id="footInsta" target="_blank" rel="noopener">Instagram</a
@@ -346,6 +353,7 @@
           >
         </div>
         <p id="footerAlcoholWarning">Venta de licor solo a mayores de 18 años.</p>
+        <button class="text-action" id="toggleFooterPhrases" type="button" hidden>Pausar frases</button>
       </footer>
     </main>
     <dialog id="halfDialog" class="half-dialog" aria-labelledby="halfTitle">
@@ -390,6 +398,8 @@
         />
         <h2>Tu pedido va en flow</h2>
         <p id="trackingCopy">Buscando tu pedido…</p>
+        <p id="trackingLoadingPhrase" class="brand-context" aria-hidden="true"><span data-brand-phrase="loading" hidden></span></p>
+        <p id="trackingPhrase" class="tracking-phrase" hidden><span data-brand-phrase="confirmation" hidden></span></p>
         <p class="tracking-help">
           El estado se actualiza aquí cuando el negocio cambie tu pedido. Guarda o comparte este enlace para volver a consultarlo.
         </p>
@@ -432,6 +442,7 @@
       <div class="sheet-scroll">
       <button id="clearCart" class="text-action clear-cart" type="button">Vaciar pedido</button>
       <div id="lines"></div>
+      <p id="cartEmptyPhrase" class="brand-context" hidden><span data-brand-phrase="empty" hidden></span></p>
       <div class="summary" id="summary"></div>
       <p class="notice" id="nudge"></p>
       <form id="checkout" novalidate>
@@ -533,6 +544,7 @@
         <p class="send-help" id="checkoutHelp">
           WhatsApp abrirá el mensaje listo. Para enviarlo al negocio, toca Enviar dentro de WhatsApp.
         </p>
+        <p class="send-help checkout-loading-phrase" aria-hidden="true"><span data-brand-phrase="loading" hidden></span></p>
       </div>
     </aside>
     <dialog id="clearCartDialog" class="checkout-confirm" aria-labelledby="clearCartTitle">
@@ -554,6 +566,8 @@
     <script defer src="./shared/features.js"></script>
     <script defer src="./shared/whatsapp.js"></script>
     <script defer src="./shared/campaigns.js"></script>
+    <script defer src="./shared/brand-phrases.js"></script>
+    <script defer src="./brand-phrases.js"></script>
     <script defer src="./age-gate.js"></script>
     <script defer src="./client-sound.js"></script>
     <script defer src="./themes.js"></script>

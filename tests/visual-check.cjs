@@ -1073,6 +1073,55 @@ const server = http.createServer((request, response) => {
           assert.ok(await diagnostics.locator("[data-diagnostic]").count() >= 9);
           const ownerConfig = await page.evaluate(() => localStorage.getItem("barrio-ice-visual-menu"));
           const ownerOrders = await page.evaluate(() => localStorage.getItem("barrio-ice-visual-orders"));
+          await page.locator("#editBrandPhrases").click();
+          const phraseEditor = page.locator("#brandPhraseEditor");
+          const phraseFilter = phraseEditor.getByLabel("Dónde aparecen");
+          await phraseFilter.selectOption("hero");
+          const heroRows = phraseEditor.locator(".phrase-editor-row:visible");
+          assert.equal(await heroRows.count(), 3);
+          await heroRows.first().getByLabel("Frase", { exact: true }).fill("Montería, frase de prueba.");
+          await heroRows.nth(1).getByLabel("Activa", { exact: true }).uncheck();
+          await phraseEditor.getByRole("button", { name: "Añadir frase" }).click();
+          await heroRows.last().getByLabel("Frase", { exact: true }).fill("Otro frío para la prueba.");
+          await phraseEditor.getByRole("button", { name: "Guardar frases" }).click();
+          await phraseEditor.getByText("Frases guardadas.", { exact: true }).waitFor();
+          const phraseConfig = await page.evaluate(() => JSON.parse(localStorage.getItem("barrio-ice-visual-menu")));
+          assert.equal(phraseConfig.brandPhrases.filter((phrase) => phrase.place === "hero" && phrase.active).length, 3);
+          assert.deepEqual(phraseConfig.precios, JSON.parse(ownerConfig).precios);
+          const phrasePage = await context.newPage();
+          phrasePage.on("pageerror", (error) => errors.push(error.stack || error.message));
+          await interceptFirebase(phrasePage);
+          await phrasePage.clock.install({ time: new Date("2026-10-07T17:00:00Z") });
+          await phrasePage.goto(address + "/?e2e=1&intro=0#inicio", { waitUntil: "domcontentloaded" });
+          const heroPhrase = phrasePage.locator('[data-brand-phrase="hero"]');
+          const tickerPhrase = phrasePage.locator('.promo-ticker-track > span:first-child [data-brand-phrase="ticker"]');
+          await heroPhrase.getByText("Montería, frase de prueba.", { exact: true }).waitFor();
+          const previousTicker = await tickerPhrase.textContent();
+          const interval = await phrasePage.evaluate(() => window.BarrioBrandPhrases.ROTATION_MS);
+          await phrasePage.clock.fastForward(interval + 100);
+          assert.match(await heroPhrase.innerText(), /fresco de la cuadra/);
+          assert.notEqual(await tickerPhrase.textContent(), previousTicker);
+          await phrasePage.locator("#toggleBrandPhrases").click();
+          const stoppedPhrase = await heroPhrase.innerText();
+          await phrasePage.clock.fastForward(interval + 100);
+          assert.equal(await heroPhrase.innerText(), stoppedPhrase);
+          assert.equal(await phrasePage.locator(".promo-ticker-track").evaluate((node) => getComputedStyle(node).animationName), "none");
+          await phrasePage.locator("#toggleBrandPhrases").click();
+          await phrasePage.clock.fastForward(interval + 100);
+          assert.equal(await heroPhrase.innerText(), "Otro frío para la prueba.");
+          await phrasePage.emulateMedia({ reducedMotion: "reduce" });
+          await phrasePage.locator("#toggleBrandPhrases").waitFor({ state: "hidden" });
+          await phrasePage.clock.fastForward(interval + 100);
+          assert.equal(await heroPhrase.innerText(), "Otro frío para la prueba.");
+          await phrasePage.evaluate(() => { location.hash = "#carta"; });
+          await phrasePage.locator("#catalogSearch").fill("no coincide con ningún producto de prueba");
+          await phrasePage.locator("#catalogEmptyPhrase").waitFor();
+          await phrasePage.close();
+          await phraseEditor.getByRole("button", { name: "Cerrar editor de frases" }).click();
+          await page.evaluate((value) => localStorage.setItem("barrio-ice-visual-menu", value), ownerConfig);
+          await page.reload({ waitUntil: "domcontentloaded" });
+          await openAdmin();
+          await page.locator('[data-admin-tab="settings"]').click();
           await page.locator("#editCampaigns").click();
           const campaignEditor = page.locator("#campaignEditor");
           const campaignForm = campaignEditor.locator("#campaignForm");
@@ -1499,6 +1548,7 @@ const server = http.createServer((request, response) => {
             }))),
           );
           assert.doesNotMatch(trackingText.join(" "), /3001234567|Prueba/);
+          assert.match(await page.locator("#trackingPhrase").innerText(), /barrio|fresquito/);
           assert.deepEqual(
             await page.locator("#steps .step span").allTextContents(),
             ["Nuevo", "Preparando", "Listo", "Entregado", "Pagado"],

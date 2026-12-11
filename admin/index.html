@@ -144,6 +144,35 @@
       </form>
     </dialog>
 
+    <dialog id="brandPhraseEditor" class="site-editor brand-phrase-editor" aria-labelledby="brandPhraseEditorTitle">
+      <form id="brandPhraseForm">
+        <header class="site-editor-bar">
+          <h2 id="brandPhraseEditorTitle">Frases del barrio</h2>
+          <button id="closeBrandPhraseEditor" class="secondary" type="button" aria-label="Cerrar editor de frases">×</button>
+        </header>
+        <div class="site-editor-body">
+          <div class="phrase-editor-tools">
+            <label class="field"><span>Dónde aparecen</span><select id="brandPhraseFilter"></select></label>
+            <button class="secondary" type="button" id="addBrandPhrase">Añadir frase</button>
+          </div>
+          <p id="brandPhraseEmpty" class="muted" hidden>No hay frases en esta sección.</p>
+          <ul id="brandPhraseRows" class="site-editor-rows phrase-editor-list"></ul>
+          <template id="brandPhraseRow">
+            <li class="site-editor-row phrase-editor-row">
+              <label class="field"><span>Frase</span><input name="text" required></label>
+              <label class="field"><span>Ubicación</span><select name="place"></select></label>
+              <label class="check"><input name="active" type="checkbox"> Activa</label>
+              <button class="secondary danger-action" type="button" data-remove-phrase>Quitar</button>
+            </li>
+          </template>
+        </div>
+        <footer class="site-editor-bar site-editor-save">
+          <span id="brandPhraseStatus" class="saved" role="status"></span>
+          <button id="saveBrandPhrases" class="primary" type="submit">Guardar frases</button>
+        </footer>
+      </form>
+    </dialog>
+
     <dialog id="campaignEditor" class="site-editor campaign-editor" aria-labelledby="campaignEditorTitle">
       <header class="site-editor-bar">
         <h2 id="campaignEditorTitle">Eventos y promos</h2>
@@ -263,6 +292,7 @@
     <script src="/shared/menu-schema.js"></script>
     <script src="/shared/site-pages.js"></script>
     <script src="/shared/campaigns.js"></script>
+    <script src="/shared/brand-phrases.js"></script>
     <script src="/shared/features.js"></script>
     <script src="/shared/whatsapp.js"></script>
     <script src="/admin/new-order-notice.js"></script>
@@ -273,6 +303,7 @@
     <script src="/admin/daily-pricing-editor.js"></script>
     <script src="/admin/site-settings.js"></script>
     <script src="/admin/campaign-editor.js"></script>
+    <script src="/admin/brand-phrase-editor.js"></script>
     <script src="/admin/table-qr.js"></script>
     <script src="/admin/kitchen.js"></script>
     <script src="/admin/order-settings.js"></script>
