@@ -26,13 +26,14 @@ class Store {
       this.ready = true;
       F.onSnapshot(
         this.ref,
-        (s) => cb(s.exists() ? s.data() : null),
-        () => cb(null),
+        (s) => { this.ready = true; this.loadError = false; cb(s.exists() ? s.data() : null); },
+        () => { this.ready = false; this.loadError = true; cb(null); },
       );
       return this;
     } catch (e) {
       console.error(e);
       this.ready = false;
+      this.loadError = true;
       cb(null);
       return this;
     }

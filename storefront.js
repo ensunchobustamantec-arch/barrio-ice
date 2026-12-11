@@ -918,6 +918,10 @@ const BarrioShared = window.BarrioShared;
         events();
         store = new Store();
         await store.init((data) => {
+          if (store.loadError) {
+            document.dispatchEvent(new Event("barrio:catalog-error"));
+            return;
+          }
           menu = merge(data);
           render();
         });

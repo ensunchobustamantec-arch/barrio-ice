@@ -178,6 +178,15 @@
           </div>
         </div>
       </section>
+      <section class="catalog-tools shell" id="catalogo" aria-labelledby="catalogTitle">
+        <div class="catalog-tools-head"><div><span class="eyebrow">La carta del barrio</span><h2 id="catalogTitle">Encuentra tu frío</h2></div><button id="surpriseProduct" class="secondary" type="button" disabled>✦ Sorpréndeme</button></div>
+        <div class="catalog-search"><label class="sr-only" for="catalogSearch">Buscar productos</label><input id="catalogSearch" type="search" placeholder="Busca un sabor, una bebida o un combo" autocomplete="off" /><button id="clearSearch" class="text-action" type="button" hidden>Limpiar</button></div>
+        <nav id="catalogFilters" class="catalog-filters" aria-label="Categorías de productos">
+          <button type="button" data-category="all" aria-pressed="true">Todo</button><button type="button" data-category="flavors" aria-pressed="false" hidden>Granizados</button><button type="button" data-category="combos" aria-pressed="false" hidden>Combos</button><button type="button" data-category="drinks" aria-pressed="false" hidden>Bebidas</button>
+        </nav>
+        <p id="catalogResults" role="status" aria-live="polite">Cargando la carta…</p>
+        <div id="catalogLoadError" class="notice" role="alert" hidden>No pudimos actualizar la carta. Revisa tu conexión y vuelve a intentarlo. <button id="retryCatalog" class="text-action" type="button">Reintentar</button></div>
+      </section>
       <section class="section shell" id="sabores">
         <div class="head">
           <div>
@@ -196,7 +205,7 @@
           Mitad y mitad · combina dos sabores
         </button>
       </section>
-      <section class="section shell">
+      <section class="section shell" id="combosSection">
         <div class="head">
           <div>
             <h2>Combos del barrio</h2>
@@ -205,7 +214,7 @@
         </div>
         <div class="grid" id="combos"></div>
       </section>
-      <section class="section shell">
+      <section class="section shell" id="drinksSection">
         <div class="head">
           <div>
             <h2>Para acompañar</h2>
@@ -472,6 +481,10 @@
       <p>Se quitarán los productos que elegiste.</p>
       <form method="dialog"><button class="secondary" value="cancel">Seguir pidiendo</button><button id="confirmClearCart" class="primary" value="clear">Sí, vaciar</button></form>
     </dialog>
+    <dialog id="surpriseDialog" class="surprise-dialog" aria-labelledby="surpriseTitle">
+      <div class="sheet-head"><div><span class="eyebrow">Un giro de sabor</span><h2 id="surpriseTitle">¿Te provoca este?</h2></div><button id="closeSurprise" class="close" type="button" aria-label="Cerrar recomendación">✕</button></div>
+      <div id="surpriseCard"></div><button id="anotherSurprise" class="text-action" type="button">Probar con otro</button>
+    </dialog>
 
     <script defer src="./shared/daily-pricing.js"></script>
     <script defer src="./pricing.js"></script>
@@ -491,6 +504,7 @@
     <script defer src="./checkout.js"></script>
     <script defer src="./cart-motion.js"></script>
     <script defer src="./cart-actions.js"></script>
+    <script defer src="./catalog-tools.js"></script>
     <script defer src="./granizado-builder.js"></script>
   </body>
 </html>
