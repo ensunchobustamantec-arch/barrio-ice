@@ -155,8 +155,13 @@
   function warning(menu) { return text(menu.alcoholWarning, 220) || WARNING; }
 
   function revisionKey(menu) {
-    return JSON.stringify([menu.catalogRevision || "", menu.agotados || {}, menu.dias || {},
-      ...(menu.catalogRevision ? [] : [menu.cat, menu.bebidas, menu.combos, menu.categoryColors])]);
+    const fields = [menu.catalogRevision || "", menu.agotados || {}, menu.dias || {},
+      ...(menu.catalogRevision ? [] : [menu.cat, menu.bebidas, menu.combos, menu.categoryColors])];
+    // Firestore listeners and transaction reads can return map fields in different orders.
+    return JSON.stringify(fields, (_, value) => {
+      if (!value || typeof value !== "object" || Array.isArray(value)) return value;
+      return Object.fromEntries(Object.keys(value).sort().map((key) => [key, value[key]]));
+    });
   }
 
   function quoteKey(result) {
