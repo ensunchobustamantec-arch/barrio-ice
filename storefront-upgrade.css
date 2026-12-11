@@ -58,31 +58,6 @@
 .surprise-dialog h2 { font-size: 1.8rem; }
 #surpriseCard { margin-top: 16px; }
 #surpriseCard article { width: 100%; margin: 0; }
-/* Product stage: brand and drinks each have their own space. */
-.hero.shell { grid-template-columns: minmax(0, 1fr); grid-template-areas: "copy" "mark"; grid-template-rows: auto auto; gap: 24px; min-height: 0; padding-block: clamp(22px, 4vw, 50px); text-align: center; }
-.hero .hero-copy { width: 100%; max-width: 660px; padding: 0; margin: 0; align-self: center; }
-.hero .hero-copy > .eyebrow { margin-bottom: 18px; }
-.hero h1.sr-only { position: relative; clip: auto; overflow: visible; width: auto; height: auto; margin: 0 0 16px; color: var(--ink); font-size: clamp(2.7rem, 9vw, 5.8rem); line-height: 1; text-transform: uppercase; letter-spacing: -.025em; text-shadow: none; }
-.hero h1.sr-only::after { display: none; }
-.hero .lede { margin: 0 auto; max-width: 510px; font-size: clamp(1rem, 1.5vw, 1.18rem); line-height: 1.7; }
-.hero .buttons { margin-top: 22px; gap: 12px; justify-content: center; }
-.hero .buttons > * { min-height: 50px; }
-.hero .promo-ticker { margin-top: 24px; max-width: 100%; }
-.hero-copy::before { display: none; }
-.hero::before, .hero::after { display: none; }
-.hero-stage.hero-mark-scene { width: min(100%, 490px); height: 450px; margin: 0 auto; animation: none; animation-timeline: auto; }
-.hero-stage.hero-mark-scene .hero-logo-wrap { position: absolute; width: 140px; height: auto; aspect-ratio: 625 / 970; top: 0; left: calc(50% - 70px); transform: none; transition: transform 280ms var(--ease-out); }
-.hero-stage .hero-logo { width: 100%; height: 100%; max-width: 100%; max-height: none; object-fit: contain; opacity: 1; filter: none; }
-.hero-stage::before, .hero-stage::after, .hero-stage .hero-ring, .hero-stage .hero-aura { display: none; }
-.hero-products { position: absolute; inset: auto 0 0; height: 262px; display: flex; justify-content: center; align-items: end; gap: clamp(12px, 4vw, 38px); z-index: 4; }
-.hero-products::before { content: ""; position: absolute; width: 90%; height: 60px; bottom: 18px; border: 1px solid color-mix(in srgb, var(--ice) 55%, transparent); border-radius: 50%; background: radial-gradient(ellipse, color-mix(in srgb, var(--ice) 22%, transparent), transparent 70%); box-shadow: 0 18px 50px color-mix(in srgb, var(--ice) 12%, transparent); }
-.hero-products figure { position: relative; margin: 0; text-align: center; transform: rotate(-9deg); }
-.hero-products figure:nth-child(2) { transform: rotate(9deg); }
-.hero-products .frozen-cup { width: 150px; height: 205px; filter: drop-shadow(0 16px 18px #0006); }
-.hero-products figure:nth-child(2) svg { animation-delay: -1.5s; }
-.hero-products figcaption { max-width: 160px; padding: 6px 12px; color: var(--ice2); background: var(--paper); border: 1px solid var(--line); border-radius: 99px; font-size: .8rem; font-weight: 800; transform: rotate(9deg); overflow-wrap: anywhere; }
-.hero-products figure:nth-child(2) figcaption { transform: rotate(-9deg); }
-.hero-stage[data-products="0"] .hero-products { display: none; }
 .bi-x-drop { padding-block: 14px; }
 .bi-x-drop h2 { font-size: 1.1rem; }
 .bi-x-drop-kicker { font-size: .62rem; }
@@ -113,22 +88,16 @@
 .carttop.bump, .fab.bump { animation: upgrade-order-bounce 360ms var(--ease-out); }
 .float-wa { top: auto; bottom: 20px; }
 .float-wa svg { width: 25px; height: 25px; }
-.document-hidden .frozen-cup svg, .document-hidden .frozen-spark, .hero-stage.is-offscreen .hero-products svg { animation-play-state: paused; }
+.document-hidden .frozen-cup svg, .document-hidden .frozen-spark { animation-play-state: paused; }
 .promo-ticker.is-paused .promo-ticker-track, .promo-ticker:focus .promo-ticker-track { animation-play-state: paused; }
 .flavor:has(.frozen-cup.is-paused) .cup::after, .document-hidden .flavor .cup::after { animation-play-state: paused; }
 @keyframes product-sheen { 0%, 64% { opacity: 0; transform: translate3d(-140%, 0, 0); } 70% { opacity: .6; } 86%, 100% { opacity: 0; transform: translate3d(140%, 0, 0); } }
 @keyframes upgrade-order-bounce { 35% { transform: scale(1.14); } 68% { transform: scale(.97); } 100% { transform: scale(1); } }
 @media (min-width: 700px) {
   #flavors.grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .hero .hero-copy { justify-self: center; }
 }
 @media (min-width: 901px) {
-  .hero.shell { grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr); grid-template-areas: "copy mark"; grid-template-rows: auto; min-height: 530px; align-items: center; gap: 40px; text-align: left; }
-  .hero .buttons { justify-content: flex-start; }
-  .hero .lede { margin-inline: 0; }
   #flavors.grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .hero-stage.hero-mark-scene { height: 480px; }
-  .hero-stage.hero-mark-scene .hero-logo-wrap { width: 150px; left: calc(50% - 75px); }
   .float-wa { bottom: 20px; }
 }
 @media (max-width: 699px) {
@@ -139,14 +108,6 @@
   #sabores .head { flex-wrap: wrap; gap: 10px; }
   #sabores .head > div { flex-basis: 100%; }
   #sabores .head p { font-size: .85rem; }
-  .hero-stage.hero-mark-scene { height: 330px; width: min(100%, 350px); }
-  .hero-stage.hero-mark-scene .hero-logo-wrap { width: 100px; left: calc(50% - 50px); }
-  .hero-products { height: 205px; gap: 26px; }
-  .hero-products .frozen-cup { width: 112px; height: 152px; }
-  .hero-products figcaption { font-size: .72rem; max-width: 130px; }
-  .hero .hero-copy > .eyebrow { margin-bottom: 12px; }
-  .hero .buttons { gap: 10px; }
-  .hero .buttons > * { padding-inline: 13px; font-size: .8rem; }
 }
 @media (max-width: 900px) { .has-cart .float-wa, .has-cart .bi-x-sound-toggle { bottom: calc(92px + var(--safe-b)); } }
 @media (hover: hover) and (pointer: fine) {
@@ -155,8 +116,8 @@
   .flavor:hover .cup::after { animation-delay: 0s; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .hero-products *, .flavor .cup::after { animation: none !important; }
-  .flavor .cup, .flavor:active .cup, .hero-stage.hero-mark-scene .hero-logo-wrap { transform: none !important; transition: none; }
+  .flavor .cup::after { animation: none !important; }
+  .flavor .cup, .flavor:active .cup { transform: none !important; transition: none; }
   .flavor .cup::after { display: none; }
   .carttop.bump, .fab.bump { animation: none; }
   .campaign-card { transition: opacity 120ms; }

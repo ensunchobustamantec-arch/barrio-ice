@@ -541,9 +541,9 @@ const server = http.createServer((request, response) => {
         );
         if (width < 901) {
           assert.ok(
-            measurements.statusBottom < measurements.titleTop &&
-              measurements.titleTop < measurements.logoTop,
-            `en móvil, el texto y la compra deben aparecer antes del escenario de productos: ${JSON.stringify(measurements)}`,
+            measurements.statusBottom < measurements.logoTop &&
+              measurements.logoTop < measurements.titleTop,
+            `en móvil, el logo original debe ir entre el estado y el texto: ${JSON.stringify(measurements)}`,
           );
         } else {
           assert.ok(
