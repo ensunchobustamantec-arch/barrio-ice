@@ -339,8 +339,7 @@ const server = http.createServer((request, response) => {
           theme,
         );
         await page.goto(address + "/?e2e=1&intro=0", { waitUntil: "domcontentloaded" });
-        await page.waitForSelector("#promoText");
-        await page.waitForSelector(".flavor");
+        await page.waitForSelector(".flavor", { state: "attached" });
         assert.equal(await page.locator("#biXDropCountdown").count(), 0);
         const seo = await page.evaluate(() => {
           const structuredData = [
@@ -433,9 +432,12 @@ const server = http.createServer((request, response) => {
         }
         await page.waitForTimeout(800);
         if (width === 390 && theme === "dark") {
+          await page.locator('.hero a[href="#catalogo"]').click();
           await page.locator(".half-trigger").first().click();
           assert.equal(await page.locator("#halfDialog").evaluate(node => node.open), true);
           await page.locator("#halfClose").click();
+          await page.locator("#storeHeader .brand").click();
+          await page.locator(".hero-logo").waitFor();
         }
         const socialImages = await page
           .locator('meta[property="og:image"], meta[name="twitter:image"]')
@@ -587,6 +589,7 @@ const server = http.createServer((request, response) => {
               type: "jpeg",
               quality: 76,
             });
+          await page.locator('.hero a[href="#catalogo"]').click();
           await page
             .getByRole("button", { name: /Pequeño/ })
             .first()
@@ -625,7 +628,7 @@ const server = http.createServer((request, response) => {
             "agregar desde una tarjeta debe actualizar el carrito: " +
               JSON.stringify(cartState),
           );
-          await page.getByRole("button", { name: /Mi pedido/ }).click();
+          await page.locator("#fab").click();
           await page
             .getByText("Subtotal", { exact: true })
             .waitFor({ timeout: 5000 });
@@ -663,7 +666,7 @@ const server = http.createServer((request, response) => {
             { modal: true, inertPage: false, fixedBody: false, focused: "fab" },
             "al cerrar se debe restaurar scroll, fondo y foco",
           );
-          await page.getByRole("button", { name: /Mi pedido/ }).click();
+          await page.locator("#fab").click();
           const cartText = await page.locator("#summary").innerText();
           assert.match(cartText, /Ahorro por promo/);
           assert.match(cartText, /Se paga aparte/);
@@ -685,6 +688,7 @@ const server = http.createServer((request, response) => {
           );
         }
         if ([360, 768, 1366, 1920].includes(width)) {
+          await page.locator('.hero a[href="#catalogo"]').click();
           await page.locator('[data-flavor="Mora"][data-size="1"]').click();
           if (await page.locator("#promoDialog").isVisible()) {
             await page.locator("#promoGiftFlavor").selectOption("Limón");
@@ -884,11 +888,12 @@ const server = http.createServer((request, response) => {
             ["escritorio", { width: 1440, height: 900 }],
           ]) {
         console.log("Panel", theme, label);
-        const page = await browser.newPage({
+        const context = await browser.newContext({
           viewport,
           deviceScaleFactor: 1,
           serviceWorkers: "block",
         });
+        const page = await context.newPage();
         await interceptFirebase(page);
         page.on("pageerror", (error) => errors.push(error.stack || error.message));
         await page.addInitScript(freezeDate);
@@ -1028,7 +1033,7 @@ const server = http.createServer((request, response) => {
           assert.match(await page.locator(".pos-totals").innerText(), /12\.345/);
           assert.equal(await page.locator(".pos-gift").count(), 0);
           await page.locator("[data-pos-clear]").click();
-          await page.goto(address + "/?e2e=1&intro=0", { waitUntil: "domcontentloaded" });
+          await page.goto(address + "/?e2e=1&intro=0#carta", { waitUntil: "domcontentloaded" });
           await page.waitForFunction(() => !!window.__barrio?.store?.ready);
           await page.locator('[data-flavor="Mora"][data-size="0"]').click();
           await page.locator("#promoConfirm").click();
@@ -1062,6 +1067,61 @@ const server = http.createServer((request, response) => {
           assert.equal(await diagnostics.locator('[data-diagnostic="whatsapp"]').getAttribute("class"), "diagnostic-ok");
           assert.equal(await diagnostics.locator('[data-diagnostic="hours"]').getAttribute("class"), "diagnostic-ok");
           assert.ok(await diagnostics.locator("[data-diagnostic]").count() >= 9);
+          const ownerConfig = await page.evaluate(() => localStorage.getItem("barrio-ice-visual-menu"));
+          await page.locator("#editSitePages").click();
+          const editor = page.locator("#sitePagesDialog");
+          await editor.waitFor();
+          const editorActions = await editor.evaluate((dialog) => {
+            const rect = dialog.getBoundingClientRect();
+            const button = dialog.querySelector("#saveSitePages").getBoundingClientRect();
+            return { fits: rect.top >= 0 && rect.bottom <= innerHeight + 1 && rect.right <= innerWidth + 1,
+              buttonVisible: button.top >= 0 && button.bottom <= innerHeight + 1 };
+          });
+          assert.deepEqual(editorActions, { fits: true, buttonVisible: true });
+          await editor.getByLabel("Nombre para Sedes").fill("Visítanos");
+          await editor.getByRole("button", { name: "Subir Sedes" }).click();
+          await editor.locator('[data-tab="eventos"] [data-site-active]').uncheck();
+          await editor.getByRole("button", { name: "Añadir sede" }).click();
+          const venue = editor.locator(".site-location-row").last();
+          await venue.getByLabel("Nombre").fill("Sede de prueba");
+          await venue.getByLabel("Dirección").fill("Dirección de prueba");
+          await venue.getByLabel("Horarios").fill("Martes a domingo");
+          await venue.getByLabel("Teléfono", { exact: true }).fill("601 234 5678");
+          await venue.getByLabel("WhatsApp").fill("300 000 0000");
+          await venue.getByLabel("Enlace del mapa").fill("https://maps.google.com/?q=ubicacion%20de%20prueba");
+          await venue.getByLabel("Enlace de la foto").fill(address.replace(/^http:/, "https:") + "/assets/brand/logo-dark.webp");
+          await venue.getByLabel("Publicar sede").check();
+          await editor.getByRole("button", { name: "Guardar y publicar" }).click();
+          await page.getByText("Cambios publicados.", { exact: true }).waitFor();
+          const withPublishedPages = await page.evaluate(() => JSON.parse(localStorage.getItem("barrio-ice-visual-menu")));
+          assert.deepEqual(withPublishedPages.siteNavigation.map((tab) => tab.id), ["home", "sedes", "carta", "eventos"]);
+          assert.equal(withPublishedPages.siteNavigation[3].active, false);
+          assert.equal(withPublishedPages.locations.at(-1).whatsapp, "573000000000");
+          assert.deepEqual(withPublishedPages.precios, JSON.parse(ownerConfig).precios);
+          const storePage = await context.newPage();
+          storePage.on("pageerror", error => errors.push(error.stack || error.message));
+          await storePage.route("https://127.0.0.1:**/assets/brand/logo-dark.webp", (route) => route.fulfill({
+            contentType: "image/webp", path: path.join(root, "assets/brand/logo-dark.webp"),
+          }));
+          await interceptFirebase(storePage);
+          await storePage.goto(address + "/?e2e=1&intro=0#sedes", { waitUntil: "domcontentloaded" });
+          await storePage.locator("#locationsTitle").waitFor();
+          assert.equal(await storePage.locator("#locationsTitle").textContent(), "Visítanos");
+          assert.equal(await storePage.getByRole("heading", { name: "Sede de prueba" }).count(), 1);
+          const venueCard = storePage.locator(".store-location").filter({ hasText: "Sede de prueba" });
+          assert.equal(await venueCard.getByRole("link", { name: /Ver en el mapa/ }).getAttribute("target"), "_blank");
+          assert.equal(await venueCard.getByRole("link", { name: /Llamar/ }).getAttribute("href"), "tel:6012345678");
+          assert.equal(await venueCard.getByRole("link", { name: /WhatsApp/ }).getAttribute("href"), "https://wa.me/573000000000");
+          await venueCard.locator("img").scrollIntoViewIfNeeded();
+          await storePage.waitForFunction(() => !!document.querySelector("#storeLocations img")?.naturalWidth);
+          assert.equal(await storePage.locator('#storeNav [href="#eventos"]').count(), 0);
+          await storePage.evaluate(() => { location.hash = "#eventos"; });
+          await storePage.waitForURL((url) => url.hash === "#inicio");
+          assert.equal(new URL(storePage.url()).hash, "#inicio");
+          assert.equal(await storePage.locator("#eventos").isVisible(), false);
+          await storePage.close();
+          await editor.getByRole("button", { name: "Cerrar editor" }).click();
+          await page.evaluate((value) => localStorage.setItem("barrio-ice-visual-menu", value), ownerConfig);
           await page.locator("#themeSetting").selectOption("navidad");
           await page.locator('[data-feature="armador"]').uncheck();
           await page.locator("#promoSetting").fill("Mensaje de prueba");
@@ -1174,7 +1234,7 @@ const server = http.createServer((request, response) => {
             () => JSON.parse(localStorage.getItem("barrio-ice-visual-menu") || "{}").dias?.["3"],
           );
           assert.ok(availability?.includes(flavorName), "el sabor debe publicarse para el miércoles");
-          await page.goto(address + "/?e2e=1&intro=0", { waitUntil: "domcontentloaded" });
+          await page.goto(address + "/?e2e=1&intro=0#carta", { waitUntil: "domcontentloaded" });
           await page.waitForFunction(() => !!window.__barrio?.store?.ready);
           const flavorCard = page.locator(".flavor").filter({ hasText: flavorName });
           await flavorCard.waitFor();
@@ -1182,7 +1242,7 @@ const server = http.createServer((request, response) => {
           await flavorCard.locator(`[data-flavor="${flavorName}"]`).first().click();
           assert.ok(await page.locator("#biXBuilder .bi-x-cup-black").count() > 0);
           if (await page.locator("#promoDialog").isVisible()) await page.locator("#promoConfirm").click();
-          await page.getByRole("button", { name: /Mi pedido/ }).click();
+          await page.locator("#fab").click();
           assert.equal(await page.locator("#ageBox").isVisible(), true);
           await page.locator("#name").fill("Cliente Prueba");
           await page.locator("#phone").fill("3001234567");
@@ -1289,9 +1349,10 @@ const server = http.createServer((request, response) => {
               quality: 76,
             });
         }
-        await page.close();
+        await context.close();
       }
-    }    assert.deepEqual(
+    }
+    assert.deepEqual(
       errors,
       [],
       "la página no debe generar errores de JavaScript",

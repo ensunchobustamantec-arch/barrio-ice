@@ -12,12 +12,20 @@
   document.addEventListener("barrio:render", event => {
     const data = event.detail.menu;
     const promo = plan();
+    const canOrder = BarrioSitePages.normalizeNavigation(data.siteNavigation)
+      .some((tab) => tab.id === "carta" && tab.active);
     const entries = configuration.active(window.BarrioDailyPricing.dateKey(), promo.g === 2);
-    const campaigns = promo.g === 2 ? [{ id: "current-promo", title: "El frío viene de a dos", description: data.promoBanner || "Tu 2x1 se aplica en el pedido. Elige granizados del mismo tamaño y precio.", ctaLabel: "Elegir mis sabores", ctaHref: "#sabores" }, ...entries] : entries;
-    const key = JSON.stringify(campaigns);
+    const currentPromo = promo.g === 2 && canOrder ? {
+      id: "current-promo",
+      title: "El frío viene de a dos",
+      description: data.promoBanner || "Tu 2x1 se aplica en el pedido. Elige granizados del mismo tamaño y precio.",
+      ctaLabel: "Elegir mis sabores",
+      ctaHref: "#sabores",
+    } : null;
+    const key = JSON.stringify([currentPromo, entries]);
     if (key !== renderedKey) {
       renderedKey = key;
-      const cards = campaigns.map(entry => {
+      const card = (entry) => {
         const article = document.createElement("article");
         article.className = "campaign-card";
         const kicker = document.createElement("span"); kicker.className = "eyebrow";
@@ -37,15 +45,14 @@
           article.append(link);
         }
         return article;
-      });
-      document.getElementById("campaignCards").replaceChildren(...cards);
+      };
+      document.getElementById("campaignCards").replaceChildren(...(currentPromo ? [card(currentPromo)] : []));
+      document.getElementById("eventCards").replaceChildren(...entries.map(card));
     }
-    section.hidden = !campaigns.length;
+    section.hidden = !currentPromo;
+    document.getElementById("eventsEmpty").hidden = entries.length > 0;
     document.getElementById("brandStoryTitle").textContent = configuration.BUSINESS.storyTitle;
     document.getElementById("brandStoryCopy").textContent = configuration.BUSINESS.story;
-    const address = data.direccion || configuration.BUSINESS.address;
-    document.getElementById("businessAddress").textContent = address;
-    document.getElementById("businessAddress").hidden = !address;
     const day = now().getDay();
     const hours = data.horario?.[day] || data.horario?.[days[day]] || data.horario || {};
     const node = document.getElementById("businessHours");

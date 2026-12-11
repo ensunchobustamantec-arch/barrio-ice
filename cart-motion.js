@@ -19,7 +19,7 @@
       top: document.body.style.top,
       width: document.body.style.width,
     };
-    inertBeforeCart = ["storefront", "tracking", "fab", "floatWa"]
+    inertBeforeCart = ["storeHeader", "storefront", "tracking", "fab", "floatWa"]
       .map((id) => {
         const node = $(id);
         return node
@@ -78,7 +78,7 @@
     document.documentElement.style.scrollBehavior = "auto";
     window.scrollTo(0, cartScrollY);
     document.documentElement.style.scrollBehavior = scrollBehavior;
-    if (cartReturnFocus?.isConnected && !cartReturnFocus.hidden)
+    if (cartReturnFocus?.isConnected && cartReturnFocus.getClientRects().length)
       cartReturnFocus.focus({ preventScroll: true });
     else $("cartTop")?.focus({ preventScroll: true });
     cartReturnFocus = null;

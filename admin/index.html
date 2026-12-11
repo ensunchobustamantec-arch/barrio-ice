@@ -114,10 +114,37 @@
       </nav>
       <main id="adminView" tabindex="-1"></main>
     </div>
+    <dialog id="sitePagesDialog" class="site-editor" aria-labelledby="siteEditorTitle">
+      <form id="sitePagesForm">
+        <header class="site-editor-bar">
+          <h2 id="siteEditorTitle">Navegación y sedes</h2>
+          <button id="closeSiteEditor" class="secondary" type="button" aria-label="Cerrar editor">×</button>
+        </header>
+        <div class="site-editor-body">
+          <section aria-labelledby="siteNavTitle">
+            <h3 id="siteNavTitle">Menú de la tienda</h3>
+            <p>Cambia los nombres, usa las flechas para ordenar y elige qué secciones publicar.</p>
+            <ol id="siteNavigationRows" class="site-editor-rows"></ol>
+          </section>
+          <section aria-labelledby="siteLocationsTitle">
+            <h3 id="siteLocationsTitle">Sedes</h3>
+            <p>Los clientes solo ven las sedes que marques como publicadas.</p>
+            <div id="siteLocationRows" class="site-editor-rows"></div>
+            <p id="siteLocationsEmpty" class="muted">Todavía no hay sedes registradas.</p>
+            <button id="addSiteLocation" class="secondary" type="button">Añadir sede</button>
+          </section>
+        </div>
+        <div class="site-editor-bar site-editor-save">
+          <span id="sitePagesStatus" class="saved" role="status"></span>
+          <button id="saveSitePages" class="primary" type="submit">Guardar y publicar</button>
+        </div>
+      </form>
+    </dialog>
 
     <script src="/shared/daily-pricing.js"></script>
     <script src="/pricing.js"></script>
     <script src="/shared/menu-schema.js"></script>
+    <script src="/shared/site-pages.js"></script>
     <script src="/shared/features.js"></script>
     <script src="/shared/whatsapp.js"></script>
     <script src="/admin/new-order-notice.js"></script>
@@ -126,6 +153,7 @@
     <script src="/admin/xlsx-export.js"></script>
     <script src="/admin/pos.js"></script>
     <script src="/admin/daily-pricing-editor.js"></script>
+    <script src="/admin/site-settings.js"></script>
     <script type="module" src="/admin/admin.js"></script>
   </body>
 </html>
