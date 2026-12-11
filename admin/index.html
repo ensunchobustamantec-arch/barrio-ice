@@ -111,12 +111,19 @@
         <button class="tab" data-admin-tab="stats" role="tab" type="button">
           Ventas
         </button>
+        <button class="tab" data-admin-tab="accounting" role="tab" type="button" hidden>
+          Contabilidad
+        </button>
         <button class="tab" data-admin-tab="settings" role="tab" type="button">
           Ajustes
         </button>
       </nav>
       <main id="adminView" tabindex="-1"></main>
     </div>
+    <dialog id="accountReceipt" class="site-editor" aria-labelledby="accountReceiptTitle">
+      <header class="site-editor-bar"><h2 id="accountReceiptTitle">Comprobante</h2><button class="secondary" type="button" aria-label="Cerrar comprobante">×</button></header>
+      <div class="site-editor-body"><img alt="Foto del comprobante registrado"></div>
+    </dialog>
     <dialog id="sitePagesDialog" class="site-editor" aria-labelledby="siteEditorTitle">
       <form id="sitePagesForm">
         <header class="site-editor-bar">
@@ -298,6 +305,8 @@
     <script src="/admin/new-order-notice.js"></script>
     <script src="/themes.js"></script>
     <script src="/admin/stats-core.js"></script>
+    <script src="/admin/accounting-core.js"></script>
+    <script src="/admin/accounting.js"></script>
     <script src="/admin/xlsx-export.js"></script>
     <script src="/admin/pos.js"></script>
     <script src="/admin/daily-pricing-editor.js"></script>

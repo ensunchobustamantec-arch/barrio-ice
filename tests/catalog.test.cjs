@@ -196,11 +196,14 @@ test("La mesa, el seguimiento, la cocina y las tarifas funcionan con Firestore",
   const kitchen = (await getDoc(doc(staff, "cocina", id))).data();
   assert.equal(kitchen.nombre, "Prueba");
   assert.ok(!Object.hasOwn(kitchen, "cliente"));
+  assert.equal(kitchen.items[0].productId, "ron");
+  assert.equal(kitchen.items[0].presentationId, "media");
   const track = doc(anonymous, "seguimiento", id);
   assert.deepEqual(Object.keys((await getDoc(track)).data()).sort(), ["creadoEn", "estado", "fecha", "mesa", "tipo"]);
   const advance = (status) => {
     const batch = writeBatch(staff), updated = { estado: status, actualizadoEn: serverTimestamp() };
-    batch.update(doc(staff, "pedidos", id), { ...updated, status, statusUpdatedAt: serverTimestamp() });
+    batch.update(doc(staff, "pedidos", id), { ...updated, status, statusUpdatedAt: serverTimestamp(),
+      ...(status === "Pagado" ? { fechaPago: daily.dateKey(), pagadoEn: serverTimestamp(), stockUnits: { ron: 1 } } : {}) });
     batch.update(doc(staff, "cocina", id), updated);
     batch.update(doc(staff, "seguimiento", id), updated);
     return batch.commit();

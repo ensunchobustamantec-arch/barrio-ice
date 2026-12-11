@@ -973,7 +973,7 @@ const server = http.createServer((request, response) => {
               return label.textContent.replace(/\s+/g, " ").trim();
             }),
           ),
-          ["Hoy", "Pedidos", "Cocina", "Menú", "Mostrador", "Ventas", "Ajustes"],
+          ["Hoy", "Pedidos", "Cocina", "Menú", "Mostrador", "Ventas", "Contabilidad", "Ajustes"],
           "las pestañas del panel deben estar en el HTML y en el orden acordado",
         );
         if (theme === "dark" && label === "movil") {
@@ -992,6 +992,85 @@ const server = http.createServer((request, response) => {
           await page.locator('[data-pos-size="Mediano"]').click();
           assert.match(await page.locator(".pos-cart").innerText(), /2x1: Mora \+ Limón/);
           await page.locator("[data-pos-clear]").click();
+          const accountant = await context.newPage();
+          accountant.on("pageerror", (error) => errors.push(error.stack || error.message));
+          await interceptFirebase(accountant);
+          await accountant.clock.setFixedTime(new Date("2026-10-07T17:00:00Z"));
+          await accountant.goto(address + "/admin/?e2e=1&intro=0", { waitUntil: "domcontentloaded" });
+          await accountant.waitForFunction(() => !!window.__barrioAdminE2E);
+          const table = accountant.locator(".accounting table");
+          await accountant.evaluate(() => {
+            const orders = JSON.parse(localStorage.getItem("barrio-ice-visual-orders"));
+            const draft = { id: "PRUEBA-VENTA-FASE7", fecha: "2026-10-07", creadoEn: "2026-10-07T17:00:00Z", fechaPago: "2026-10-07", pagadoEn: "2026-10-07T17:30:00Z",
+              estado: "Pagado", canal: "recoger", pago: "Nequi", total: 18000, subtotal: 18000, domicilio: 0, descuento: 0,
+              entrega: { tipo: "recoger" }, cliente: { nombre: "Prueba" }, items: [{ n: "Gaseosa", tipo: "bebida", p: 9000, q: 2 }] };
+            window.__barrioAdminE2E.startSession({ uid: "NDdEIdTQiqMS947ENRr7aEq1i6B3", email: "dueño@example.test" });
+            window.__barrioAdminE2E.replaceOrders([draft, ...orders]);
+          });
+          await accountant.locator('[data-admin-tab="stats"]').click();
+          await accountant.locator("#statsPayment").selectOption("Nequi");
+          await accountant.locator(".chart-grid").getByText("Gaseosa", { exact: true }).waitFor();
+          await accountant.waitForFunction(() => /18[.\s]000/.test(document.querySelector(".metrics")?.innerText || ""));
+          await accountant.locator('[data-admin-tab="accounting"]').click();
+          await table.getByRole("cell", { name: "Nequi", exact: true }).waitFor();
+          await accountant.getByLabel("Contado en Nequi", { exact: true }).fill("17000");
+          for (const input of await accountant.locator('input[name^="count-"]').all()) if (!await input.inputValue()) await input.fill("0");
+          await accountant.getByLabel("Notas", { exact: true }).fill("Diferencia de prueba");
+          await accountant.getByRole("button", { name: "Guardar cierre" }).click();
+          await accountant.getByText(/Cierre guardado por/).waitFor();
+          assert.match(await table.getByRole("row").filter({ hasText: "Nequi" }).innerText(), /−\$\s?1[.\s]?000/);
+          await accountant.getByRole("button", { name: "Gastos y compras", exact: true }).click();
+          await accountant.getByLabel("Proveedor").fill("Proveedor de prueba");
+          await accountant.getByLabel("Valor en COP").fill("4200");
+          await accountant.getByLabel("Foto del comprobante (opcional)").setInputFiles(path.join(root, "assets/brand/icon-192.png"));
+          await accountant.getByRole("button", { name: "Registrar", exact: true }).click();
+          await accountant.getByText("Proveedor de prueba", { exact: true }).waitFor();
+          await accountant.getByRole("button", { name: "Ver foto" }).click();
+          await accountant.locator("#accountReceipt[open] img").evaluate((image) => image.decode());
+          await accountant.getByRole("button", { name: "Cerrar comprobante" }).click();
+          await accountant.getByRole("button", { name: "Costos y margen", exact: true }).click();
+          const sku = accountant.getByLabel("Producto y presentación");
+          const drink = await sku.locator("option").evaluateAll((values) => values.find((option) => option.textContent === "Gaseosa")?.value);
+          assert.ok(drink);
+          await sku.selectOption(drink);
+          await accountant.getByLabel("Costo unitario en COP").fill("2000");
+          await accountant.getByRole("button", { name: "Guardar costo" }).click();
+          await accountant.getByText("Costo guardado.", { exact: true }).waitFor();
+          await accountant.getByRole("button", { name: "Inventario", exact: true }).click();
+          await sku.selectOption(drink);
+          await accountant.getByLabel("Unidades contadas").fill("3");
+          await accountant.getByLabel("Avisar cuando queden").fill("1");
+          await accountant.getByRole("button", { name: "Guardar conteo" }).click();
+          await accountant.getByText("Conteo guardado.", { exact: true }).waitFor();
+          await accountant.waitForFunction(() => document.querySelector('form[data-stock] button[type="submit"]')?.disabled === false);
+          await page.evaluate((sku) => {
+            const key = "barrio-ice-visual-orders", orders = JSON.parse(localStorage.getItem(key));
+            const sale = orders.find((order) => order.id === "PRUEBA-VENTA-FASE7");
+            const counts = JSON.parse(localStorage.getItem("barrio-ice-visual-inventario"));
+            const countedAt = Date.parse(counts.find((row) => row.id === sku).actualizadoEn);
+            localStorage.setItem(key, JSON.stringify(orders.map((row) => row === sale ? { ...row, pagadoEn: new Date(countedAt - 60000).toISOString() } : row)
+              .concat({ ...sale, id: "INVENTARIO-FASE7", pagadoEn: new Date(countedAt + 60000).toISOString() })));
+          }, drink);
+          await accountant.getByText("Stock bajo", { exact: true }).waitFor();
+          assert.equal(await table.getByRole("row").filter({ hasText: "Gaseosa" }).getByRole("cell").nth(1).innerText(), "1");
+          await accountant.getByRole("button", { name: "Exportar", exact: true }).click();
+          const workbook = accountant.waitForEvent("download");
+          await accountant.getByRole("button", { name: "Descargar Excel" }).click();
+          const downloaded = await workbook;
+          const contents = fs.readFileSync(await downloaded.path());
+          assert.equal(contents.subarray(0, 2).toString(), "PK");
+          for (const label of ["Ventas", "Gastos y compras", "Cierres", "Proveedor de prueba", "PRUEBA-VENTA-FASE7"]) assert.ok(contents.includes(Buffer.from(label)));
+          await accountant.getByRole("button", { name: "Auditoría", exact: true }).click();
+          await table.getByRole("cell", { name: "Costo", exact: true }).waitFor();
+          await accountant.evaluate(() => window.__barrioAdminE2E.startSession({ uid: "empleado-fase-7", email: "turno@example.test" }));
+          assert.equal(await accountant.locator('[data-admin-tab="accounting"]').isVisible(), false);
+          await accountant.locator('[data-admin-tab="accounting"]').evaluate((node) => node.click());
+          assert.equal(await accountant.locator(".accounting").count(), 0);
+          await accountant.close();
+          await page.evaluate(() => {
+            const orders = JSON.parse(localStorage.getItem("barrio-ice-visual-orders"));
+            window.__barrioAdminE2E.replaceOrders(orders.filter((row) => !["PRUEBA-VENTA-FASE7", "INVENTARIO-FASE7"].includes(row.id)));
+          });
         }
         await page.locator('[data-admin-tab="menu"]').click();
         await page.getByRole("heading", { name: "Catálogo de sabores" }).waitFor();

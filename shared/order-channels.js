@@ -32,14 +32,17 @@
       : LABELS[channel(order)];
   }
 
-  function statusOptions(order) {
+  function statusOptions(order, allowPaidCancellation = false) {
     const current = order?.estado || "Nuevo";
+    if (current === "Cancelado") return ["Cancelado"];
     const type = channel(order);
     if (type === "local_qr") {
+      if (current === "Pagado" && allowPaidCancellation) return ["Pagado", "Cancelado"];
       const index = TABLE_FLOW.indexOf(current);
       return [current, ...(index >= 0 && index + 1 < TABLE_FLOW.length ? [TABLE_FLOW[index + 1]] : []),
         ...(index >= 0 && index < TABLE_FLOW.indexOf("Entregado") ? ["Cancelado"] : [])];
     }
+    if (current === "Pagado") return ["Pagado", "Cancelado"];
     return ["Nuevo", "Preparando", "Listo", ...(type === "domicilio" || current === "En camino" ? ["En camino"] : []),
       "Entregado", "Pagado", "Cancelado"];
   }
