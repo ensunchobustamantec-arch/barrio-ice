@@ -45,3 +45,20 @@ La emulación no sustituye un iPhone o Android físico. Teclado, instalación st
 Las fotos propias, dirección escrita confirmada y campañas futuras están pendientes según [CONTENIDO.md](CONTENIDO.md). No se publicaron datos ficticios para rellenar esas secciones. ES/EN se pospone según el plan.
 
 El despliegue de esta rama es una vista previa. La publicación en el dominio principal depende de fusionar el PR; no se realiza merge automático.
+
+## Vista previa y capturas con el menú real
+
+[Abrir la vista previa](https://barrio-ice-git-analisis-ux-barrio-ice-ensuncho-projects.vercel.app/) · [PR #25](https://github.com/ensunchobustamantec-arch/barrio-ice/pull/25).
+
+Vercel confirmó `READY` para el código `8798051`. Se comprobó HTTP 200 y `Permissions-Policy: geolocation=(self)` con las demás restricciones conservadas. Chromium verificó esa política, ausencia de desbordamiento y de excepciones de página, carga del logo optimizado, menú real y acción final visible en 390 × 844 y 1440 × 900. Solo se agregó al carrito local para las capturas; no se pulsó enviar ni se guardaron pedidos.
+
+| Vista | Antes | Después |
+| --- | --- | --- |
+| Inicio móvil | [Antes](comparativa-2026-12-10/barrio-movil-inicio.jpg) | [Después](implementacion-2026-12-10/movil-inicio.jpg) |
+| Catálogo móvil | [Antes](comparativa-2026-12-10/barrio-movil-catalogo.jpg) | [Después](implementacion-2026-12-10/movil-catalogo.jpg) |
+| Pedido móvil | [Antes](comparativa-2026-12-10/barrio-movil-carrito.jpg) | [Después](implementacion-2026-12-10/movil-pedido.jpg) |
+| Inicio escritorio | [Antes](comparativa-2026-12-10/barrio-escritorio-inicio.jpg) | [Después](implementacion-2026-12-10/escritorio-inicio.jpg) |
+| Catálogo escritorio | [Antes](comparativa-2026-12-10/barrio-escritorio-catalogo.jpg) | [Después](implementacion-2026-12-10/escritorio-catalogo.jpg) |
+| Pedido escritorio | [Antes](comparativa-2026-12-10/barrio-escritorio-carrito.jpg) | [Después](implementacion-2026-12-10/escritorio-pedido.jpg) |
+
+Las capturas son estados de interfaces animadas tomados en momentos distintos, no una medición de conversión ni de velocidad. Los precios y sabores proceden del menú del negocio en el momento de cada captura.
