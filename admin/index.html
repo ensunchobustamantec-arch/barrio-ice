@@ -99,6 +99,9 @@
         <button class="tab" data-admin-tab="orders" role="tab" type="button">
           Pedidos<span id="newBadge" class="badge"></span>
         </button>
+        <button class="tab" data-admin-tab="kitchen" role="tab" type="button" hidden>
+          Cocina<span id="kitchenBadge" class="badge"></span>
+        </button>
         <button class="tab" data-admin-tab="menu" role="tab" type="button">
           Menú
         </button>
@@ -141,6 +144,35 @@
       </form>
     </dialog>
 
+    <dialog id="orderSettingsDialog" class="site-editor order-settings" aria-labelledby="orderSettingsTitle">
+      <header class="site-editor-bar">
+        <h2 id="orderSettingsTitle">Mesas y domicilios</h2>
+        <button id="closeOrderSettings" class="secondary" type="button" aria-label="Cerrar edición de mesas">×</button>
+      </header>
+      <div id="orderSettingsForms" class="site-editor-body">
+        <form id="tablesSettings">
+          <h3>Mesas y zonas con QR</h3>
+          <p>Guarda cada mesa antes de descargar el QR. Si lo cambias, vuelve a imprimirlo.</p>
+          <div id="tableRows" class="site-editor-rows"></div>
+          <div class="catalog-row-actions">
+            <button id="newTable" class="secondary" type="button">Añadir mesa o zona</button>
+            <button id="tableSubmit" class="primary" type="submit">Guardar mesas</button>
+          </div>
+        </form>
+        <form id="deliverySettings">
+          <h3>Tarifas de domicilio</h3>
+          <label class="check"><input id="deliveryPricingEnabled" type="checkbox"> Incluir el domicilio en el total</label>
+          <label class="field"><span>Tarifa general en COP</span><input id="deliveryFeeBase" type="number" min="0" max="100000" step="1" inputmode="numeric"></label>
+          <div id="deliveryZones"></div>
+          <div class="catalog-row-actions">
+            <button id="addDeliveryZone" class="secondary" type="button">Añadir tarifa por barrio</button>
+            <button class="primary" type="submit">Guardar tarifas</button>
+          </div>
+        </form>
+      </div>
+      <footer class="site-editor-bar"><span id="orderSettingsStatus" class="saved" role="status"></span></footer>
+    </dialog>
+
     <dialog id="catalogEditor" class="site-editor catalog-editor" aria-labelledby="catalogEditorTitle">
       <header class="site-editor-bar">
         <h2 id="catalogEditorTitle">Carta y presentaciones</h2>
@@ -180,6 +212,7 @@
 
     <script src="/shared/daily-pricing.js"></script>
     <script src="/shared/catalog.js"></script>
+    <script src="/shared/order-channels.js"></script>
     <script src="/pricing.js"></script>
     <script src="/shared/menu-schema.js"></script>
     <script src="/shared/site-pages.js"></script>
@@ -192,6 +225,9 @@
     <script src="/admin/pos.js"></script>
     <script src="/admin/daily-pricing-editor.js"></script>
     <script src="/admin/site-settings.js"></script>
+    <script src="/admin/table-qr.js"></script>
+    <script src="/admin/kitchen.js"></script>
+    <script src="/admin/order-settings.js"></script>
     <script src="/admin/catalog-editor.js"></script>
     <script type="module" src="/admin/admin.js"></script>
   </body>

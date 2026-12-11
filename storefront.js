@@ -10,6 +10,8 @@ const BarrioShared = window.BarrioShared;
         fmt,
       } = BarrioShared;
       const Catalog = window.BarrioCatalog;
+      const Channels = window.BarrioChannels;
+      const OrderMode = window.BarrioOrderMode;
       const $ = (x) => document.getElementById(x),
         $$ = (x) => [...document.querySelectorAll(x)],
         days = [
@@ -20,8 +22,7 @@ const BarrioShared = window.BarrioShared;
           "jueves",
           "viernes",
           "sábado",
-        ],
-        states = ["Nuevo", "Preparando", "Listo", "En camino", "Entregado", "Cancelado"];
+        ];
       const local = {
         get(k, f) {
           try {
@@ -40,6 +41,7 @@ const BarrioShared = window.BarrioShared;
         return BarrioShared.mergeMenu(data);
       }
       let menu = merge(), cart = [], store, pendingPromo = null, pricingKey = null;
+      let stopTracking, showing = "";
       let catalogEntries = [];
       const entryFor = (name) => catalogEntries.find((entry) => entry.group === "cat" && entry.item.n === name);
       const menuDay = () => now().getDay();
@@ -187,7 +189,7 @@ const BarrioShared = window.BarrioShared;
         const payment = $("payment");
         if (payment) {
           const selectedPayment = payment.value;
-          const methods = ["Efectivo", ...Object.keys(menu.pagos || {})];
+          const methods = OrderMode.local ? Channels.TABLE_PAYMENTS : Channels.REMOTE_PAYMENTS;
           payment.innerHTML = methods
             .map((method) => "<option>" + esc(method) + "</option>")
             .join("");
@@ -342,7 +344,8 @@ const BarrioShared = window.BarrioShared;
       function totals() {
         const result = window.BarrioDailyPricing.calcOrderTotal(cart, undefined, menu);
         cart = result.paidLines;
-        return Object.assign({ sub: result.subtotal }, result);
+        const fee = OrderMode.fee(menu);
+        return { ...result, sub: result.subtotal, delivery: fee, total: result.total + (fee || 0) };
       }
       function nudgeText() {
         return totals().nudge ||
@@ -404,9 +407,7 @@ const BarrioShared = window.BarrioShared;
                 fmt(r.discount) +
                 "</b></div>"
               : "") +
-            ($("delivery")?.value === "domicilio"
-              ? "<div><span>Domicilio</span><b>Se paga aparte</b></div>"
-              : "")
+            deliverySummary(r.delivery)
           : "";
         $("nudge").textContent = nudgeText();
         $("total").textContent = fmt(r.total);
@@ -417,7 +418,14 @@ const BarrioShared = window.BarrioShared;
         document.dispatchEvent(new Event("barrio:draw"));
       }
       document.addEventListener("barrio:draw-request", draw);
+      function deliverySummary(fee) {
+        $("deliveryTotalNote").hidden = OrderMode.type() !== "domicilio";
+        $("deliveryTotalNote").textContent = fee === null ? "domicilio aparte" : "domicilio incluido";
+        return OrderMode.type() === "domicilio" ? "<div><span>Domicilio</span><b>" +
+          (fee === null ? "Se paga aparte" : fmt(fee)) + "</b></div>" : "";
+      }
       function updateCashChange() {
+        if (OrderMode.local) return;
         const change = Number($("cash").value) - totals().total;
         $("cashChange").textContent = $("payment").value === "Efectivo" && change >= 0 &&
           $("cash").value ? "Cambio para devolver: " + fmt(change) : "";
@@ -498,6 +506,14 @@ const BarrioShared = window.BarrioShared;
       function paymentChanged() {
         let m = $("payment")?.value;
         if (!m) return;
+        if (OrderMode.local) {
+          $("digital").classList.toggle("hide", m === "Caja");
+          $("digital").textContent = m === "Caja" ? "" :
+            (String(menu.pagos[m] || "").trim()
+              ? "Datos de " + m + " · " + menu.pagos[m] + ". Muestra el comprobante al equipo."
+              : "El equipo te dará los datos de pago de " + m + ".");
+          return;
+        }
         $("addressBox").classList.toggle(
           "hide",
           $("delivery").value !== "domicilio",
@@ -577,7 +593,8 @@ const BarrioShared = window.BarrioShared;
             ? "\u{1F5FA} *Ubicación:* " + locationUrl
             : null,
           o.entrega.tipo === "domicilio"
-            ? "\u{1F69A} El domicilio se cobra aparte"
+            ? "\u{1F69A} " + (o.domicilioIncluido || o.domicilio > 0
+              ? "Domicilio incluido: " + fmt(o.domicilio) : "El domicilio se cobra aparte")
             : null,
           "\u{1F4B3} *Pago:* " +
             o.pago +
@@ -588,7 +605,7 @@ const BarrioShared = window.BarrioShared;
           o.notas ? "\u{1F4DD} *Nota:* " + o.notas : null,
           "\u{1F4B0} *TOTAL: " +
             fmt(o.total) +
-            (o.entrega.tipo === "domicilio" ? " (domicilio aparte)" : "") +
+            (o.entrega.tipo === "domicilio" && !o.domicilioIncluido && !o.domicilio ? " (domicilio aparte)" : "") +
             "*",
           "\u{1F517} Seguimiento: " +
             BarrioShared.SITE_URL +
@@ -624,24 +641,33 @@ const BarrioShared = window.BarrioShared;
         cart = last.items.map((x, i) =>
           Object.assign({}, x, { k: "r:" + i + ":" + x.n + ":" + x.s }),
         );
-        $("delivery").value = last.entrega?.tipo || "domicilio";
-        $("payment").value = last.pago || "Efectivo";
+        if (!OrderMode.local) $("delivery").value = last.entrega?.tipo === "recoger" ? "recoger" : "domicilio";
+        const methods = OrderMode.local ? Channels.TABLE_PAYMENTS : Channels.REMOTE_PAYMENTS;
+        $("payment").value = methods.includes(last.pago) ? last.pago : methods[0];
         $("notes").value = last.notas || "";
         if (refreshBasket()) toast("Algunos productos del pedido anterior ya no están disponibles.");
         draw();
         openCart();
       }
       function showTracking(id) {
+        if (id === showing) return;
+        stopTracking?.();
+        showing = id;
+        $("trackOrderAgain").href = OrderMode.returnUrl;
         $("storefront").classList.add("hide");
         $("tracking").classList.remove("hide");
         $("fab").classList.add("hide");
         $("floatWa").classList.add("hide");
+        $("steps").replaceChildren();
+        $("trackingMeta").textContent = "";
+        $("trackingCopy").textContent = "Buscando tu pedido…";
+        document.dispatchEvent(new Event("barrio:tracking-mode"));
         if (!store.ready) {
           $("trackingCopy").textContent =
             "No pudimos conectarnos al seguimiento. Conserva tu WhatsApp para novedades.";
           return;
         }
-        store.watchTracking(
+        stopTracking = store.watchTracking(
           id,
           (o) => {
             if (!o) {
@@ -651,11 +677,11 @@ const BarrioShared = window.BarrioShared;
             }
             const rawState = o.status || o.estado || "Nuevo";
             const state = rawState === "Recibido" ? "Nuevo" : rawState;
-            const delivery = o.tipo === "domicilio";
-            const type = delivery ? "Domicilio" : "Recoger";
+            const type = Channels.orderDestination({ canal: o.tipo, mesa: o.mesa });
+            $("trackingTableHint").hidden = o.tipo !== "local_qr";
             $("trackingCopy").textContent =
               "Pedido #" + id.slice(-6).toUpperCase() + " · " + state + " · " + type;
-            const flow = states.slice(0, 5);
+            const flow = Channels.trackingSteps(o.tipo, state);
             const currentStep = flow.indexOf(state);
             $("steps").classList.add("bi-x-timeline");
             $("steps").innerHTML =
@@ -690,14 +716,20 @@ const BarrioShared = window.BarrioShared;
           location.replace("/admin/");
           return;
         }
-        if (!new URLSearchParams(location.search).get("pedido")) {
-          $("storefront").classList.remove("hide");
-          $("fab").classList.remove("hide");
-          $("floatWa").classList.remove("hide");
-        }
+        const id = new URLSearchParams(location.search).get("pedido");
+        if (id && store) return showTracking(id);
+        if (!showing) return;
+        stopTracking?.();
+        showing = "";
+        $("tracking").classList.add("hide");
+        $("storefront").classList.remove("hide");
+        $("fab").classList.remove("hide");
+        $("floatWa").classList.remove("hide");
+        document.dispatchEvent(new Event("barrio:tracking-mode"));
       }
       function events() {
         $("cash").addEventListener("input", updateCashChange);
+        $("neighborhood").addEventListener("input", draw);
         document.addEventListener("change", (event) => {
           const key = event.target.dataset?.giftFlavor;
           if (!key) return;
@@ -739,6 +771,7 @@ const BarrioShared = window.BarrioShared;
         $("payment").onchange = paymentChanged;
         $("repeat").onclick = repeat;
         addEventListener("hashchange", route);
+        addEventListener("popstate", route);
       }
       async function boot() {
         let catalogLoaded = false;
@@ -760,8 +793,6 @@ const BarrioShared = window.BarrioShared;
         });
         window.BarrioDailyPricing.watchDay(() => { if (catalogLoaded) render(); });
         route();
-        let id = new URLSearchParams(location.search).get("pedido");
-        if (id) showTracking(id);
         if ("serviceWorker" in navigator) {
           const hadController = !!navigator.serviceWorker.controller;
           let reloaded = false;

@@ -42,12 +42,12 @@ class Store {
   time() {
     return this.F.serverTimestamp();
   }
-  async createCatalogOrder(items, quote, customer) {
+  async createCatalogOrder(items, quote, customer, options = {}) {
     const token = await this.appCheckHeader?.();
     const response = await fetch("/api/catalog-order", {
       method: "POST",
       headers: { "Content-Type": "application/json", ...(token ? { "X-Firebase-AppCheck": token } : {}) },
-      body: JSON.stringify({ items, quote, customer }),
+      body: JSON.stringify({ items, quote, customer, ...options }),
     });
     const data = await response.json();
     if (!response.ok) throw Object.assign(new Error(data.code), { code: data.code });

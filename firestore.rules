@@ -21,19 +21,48 @@ service cloud.firestore {
       allow read: if true;
       allow write: if isOwner();
     }
+    match /tienda/mesas {
+      allow get, create, update: if isOwner();
+    }
+    match /pedido_rate/{id} {
+      allow read, write: if false;
+    }
+    match /cocina/{id} {
+      allow read: if isTeam();
+      allow update: if isTeam() &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estado', 'actualizadoEn']) &&
+        request.resource.data.actualizadoEn == request.time &&
+        tableTransition(resource.data.estado, request.resource.data.estado) &&
+        getAfter(/databases/$(database)/documents/pedidos/$(id)).data.estado == request.resource.data.estado &&
+        getAfter(/databases/$(database)/documents/seguimiento/$(id)).data.estado == request.resource.data.estado;
+      allow delete: if isOwner();
+    }
     match /staff/{uid} {
       allow get: if signedIn() && (request.auth.uid == uid || isOwner());
       allow list, create, update, delete: if isOwner();
     }
     match /pedidos/{pedidoId} {
       allow create: if validNewOrder(pedidoId);
-      allow get, list, update, delete: if isOwner();
+      allow get, list, delete: if isOwner();
+      allow update: if isOwner() || (isStaff() && resource.data.get('canal', '') == 'local_qr' &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estado', 'status', 'actualizadoEn', 'statusUpdatedAt']) &&
+        request.resource.data.estado == request.resource.data.status &&
+        request.resource.data.actualizadoEn == request.time &&
+        request.resource.data.statusUpdatedAt == request.time &&
+        tableTransition(resource.data.estado, request.resource.data.estado) &&
+        getAfter(/databases/$(database)/documents/cocina/$(pedidoId)).data.estado == request.resource.data.estado &&
+        getAfter(/databases/$(database)/documents/seguimiento/$(pedidoId)).data.estado == request.resource.data.estado);
+
     }
     match /seguimiento/{pedidoId} {
       allow get: if true;
       allow create: if isOwner() || validNewTracking(pedidoId);
-      allow update: if isOwner() &&
-        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estado', 'actualizadoEn']);
+      allow update: if request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estado', 'actualizadoEn']) &&
+        (isOwner() || (isStaff() && resource.data.tipo == 'local_qr' &&
+          request.resource.data.actualizadoEn == request.time &&
+          tableTransition(resource.data.estado, request.resource.data.estado) &&
+          getAfter(/databases/$(database)/documents/pedidos/$(pedidoId)).data.estado == request.resource.data.estado &&
+          getAfter(/databases/$(database)/documents/cocina/$(pedidoId)).data.estado == request.resource.data.estado));
       allow delete: if isOwner();
     }
     match /ventas_local/{id} {
@@ -54,6 +83,22 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    function tableTransition(from, to) {
+      return (from == 'Nuevo' && to in ['Preparando', 'Cancelado']) ||
+        (from == 'Preparando' && to in ['Listo', 'Cancelado']) ||
+        (from == 'Listo' && to in ['Entregado', 'Cancelado']) ||
+        (from == 'Entregado' && to == 'Pagado');
+    }
+    function validDeliveryFee(d, menu) {
+      let configured = menu.get('deliveryPricing', null);
+      let fees = configured is map ? configured : {};
+      let base = fees.get('base', null);
+      let zone = d.get('zonaDomicilio', '');
+      return (d.entrega.tipo == 'recoger' && d.domicilio == 0 && zone == '') ||
+        (d.entrega.tipo == 'domicilio' && zone is string && zone.size() <= 60 &&
+          ((base == null && d.domicilio == 0 && zone == '') ||
+           (base is int && d.domicilio == fees.get('zoneFees', {}).get(zone, base))));
+    }
     function validNewTracking(id) {
       let d = request.resource.data;
       let p = getAfter(/databases/$(database)/documents/pedidos/$(id)).data;
@@ -66,11 +111,12 @@ service cloud.firestore {
     }
     function validNewOrder(id) {
       let d = request.resource.data;
+      let menu = exists(/databases/$(database)/documents/tienda/menu) ? get(/databases/$(database)/documents/tienda/menu).data : {};
       return d.keys().hasOnly([
           'items', 'cliente', 'entrega', 'pago', 'conCuanto', 'notas',
           'subtotal', 'descuento', 'domicilio', 'total', 'promo',
           'promoBuy', 'promoReceive', 'mayor18', 'tieneLicor',
-          'estado', 'fecha', 'creadoEn'
+          'estado', 'fecha', 'creadoEn', 'canal', 'zonaDomicilio'
         ]) &&
         d.keys().hasAll([
           'items', 'cliente', 'entrega', 'pago', 'subtotal', 'descuento',
@@ -87,6 +133,8 @@ service cloud.firestore {
         d.entrega is map &&
         d.entrega.keys().hasOnly(['tipo', 'direccion', 'referencia']) &&
         d.entrega.tipo in ['domicilio', 'recoger'] &&
+        d.get('canal', d.entrega.tipo) == d.entrega.tipo &&
+        validDeliveryFee(d, menu) &&
         d.entrega.direccion is string && d.entrega.direccion.size() <= 140 &&
         d.entrega.referencia is string && d.entrega.referencia.size() <= 140 &&
         d.pago in ['Efectivo', 'Nequi', 'Llaves Bre-B', 'Bancolombia', 'Daviplata'] &&
@@ -95,7 +143,8 @@ service cloud.firestore {
         d.subtotal is number && d.subtotal >= 0 && d.subtotal <= 2000000 &&
         d.descuento is number && d.descuento >= 0 && d.descuento * 2 <= d.subtotal &&
         d.total is number && d.total >= 0 && d.total <= 2000000 &&
-        d.subtotal == d.total + d.descuento && d.domicilio == 0 &&
+        d.domicilio is int && d.domicilio >= 0 && d.domicilio <= 100000 &&
+        d.subtotal + d.domicilio == d.total + d.descuento &&
         d.promo is string && d.promo.size() <= 80 &&
         (!d.keys().hasAny(['promoBuy']) || (d.promoBuy is int && d.promoBuy >= 0 && d.promoBuy <= 3)) &&
         (!d.keys().hasAny(['promoReceive']) || (d.promoReceive is int && d.promoReceive >= 0 && d.promoReceive <= 3)) &&

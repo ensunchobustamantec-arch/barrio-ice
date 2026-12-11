@@ -8,7 +8,7 @@
   const toggle = byId("storeNavToggle");
   const links = nav.querySelector("ul");
   const desktop = matchMedia("(min-width: 940px)");
-  const tracking = Boolean(new URLSearchParams(location.search).get("pedido"));
+  let tracking = Boolean(new URLSearchParams(location.search).get("pedido"));
   const views = new Map(Array.from(document.querySelectorAll("[data-store-view]"),
     (view) => [view.dataset.storeView, view]));
   const aliases = new Map([
@@ -191,10 +191,15 @@
     focusOnChange = false;
   }
 
-  if (tracking) {
-    header.querySelector(".brand").href = "./";
-    byId("cartTop").hidden = true;
-    return;
+  const brand = header.querySelector(".brand");
+  const brandHome = brand.getAttribute("href");
+  function syncTracking() {
+    tracking = new URLSearchParams(location.search).has("pedido");
+    brand.href = tracking ? window.BarrioOrderMode.returnUrl : brandHome;
+    byId("cartTop").hidden = tracking;
+    if (tracking) menuOpen = false;
+    updateMenuVisibility();
+    if (!tracking) route();
   }
 
   toggle.addEventListener("click", () => {
@@ -235,6 +240,7 @@
   document.addEventListener("barrio:render", (event) => update(event.detail.menu));
   document.addEventListener("barrio:catalog-error", () => { if (!ready) update({}); });
   document.addEventListener("barrio:draw", syncCart);
-  route();
+  document.addEventListener("barrio:tracking-mode", syncTracking);
+  syncTracking();
   window.setTimeout(() => { if (!ready) update({}); }, 4500);
 })();

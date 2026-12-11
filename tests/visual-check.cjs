@@ -965,7 +965,7 @@ const server = http.createServer((request, response) => {
               return label.textContent.replace(/\s+/g, " ").trim();
             }),
           ),
-          ["Hoy", "Pedidos", "Menú", "Mostrador", "Ventas", "Ajustes"],
+          ["Hoy", "Pedidos", "Cocina", "Menú", "Mostrador", "Ventas", "Ajustes"],
           "las pestañas del panel deben estar en el HTML y en el orden acordado",
         );
         if (theme === "dark" && label === "movil") {
@@ -1065,6 +1065,60 @@ const server = http.createServer((request, response) => {
           assert.ok(await diagnostics.locator("[data-diagnostic]").count() >= 9);
           const ownerConfig = await page.evaluate(() => localStorage.getItem("barrio-ice-visual-menu"));
           const ownerOrders = await page.evaluate(() => localStorage.getItem("barrio-ice-visual-orders"));
+          await page.locator("#editOrderSettings").click();
+          await page.locator("#newTable").click();
+          await page.locator('#tableRows input[name="label"]').fill("7");
+          await page.locator("#tableSubmit").click();
+          await page.getByText("Mesas guardadas.", { exact: true }).waitFor();
+          const savedTable = await page.evaluate(() => JSON.parse(localStorage.getItem("barrio-ice-visual-tables")).tables[0]);
+          assert.equal(savedTable.label, "7");
+          assert.match(savedTable.token, /^[0-9a-f]{32}$/);
+          for (const extension of ["png", "pdf"]) {
+            const pending = page.waitForEvent("download");
+            await page.locator('[data-table-action="' + extension + '"]').click();
+            const download = await pending;
+            assert.ok(download.suggestedFilename().endsWith("." + extension));
+            const file = path.join(output, "mesa-qr." + extension);
+            await download.saveAs(file);
+            assert.equal(fs.readFileSync(file).subarray(1, 4).toString(), extension.toUpperCase());
+          }
+          await page.locator("#deliveryPricingEnabled").check();
+          await page.locator("#deliveryFeeBase").fill("5000");
+          await page.locator("#addDeliveryZone").click();
+          await page.locator('[name="zoneName"]').fill("Centro");
+          await page.locator('[name="zoneFee"]').fill("2500");
+          await page.locator('#deliverySettings button[type="submit"]').click();
+          await page.getByText("Tarifas de domicilio guardadas.", { exact: true }).waitFor();
+          const fees = await page.evaluate(() => JSON.parse(localStorage.getItem("barrio-ice-visual-menu")).deliveryPricing);
+          assert.equal(fees.base, 5000);
+          assert.deepEqual(fees.zoneFees, { centro: 2500 });
+          await page.locator("#closeOrderSettings").click();
+          await page.evaluate((value) => localStorage.setItem("barrio-ice-visual-menu", value), ownerConfig);
+          await page.evaluate(() => {
+            const id = "MESA-PRUEBA";
+            const order = { id, estado: "Nuevo", mesa: { label: "7", kind: "mesa" }, nombre: "Prueba", pago: "Caja", total: 12000,
+              items: [{ n: "Granizado de prueba", q: 1, s: "Pequeño" }] };
+            const kitchenKey = "barrio-ice-visual-kitchen";
+            localStorage.setItem(kitchenKey, JSON.stringify([order]));
+            const orderKey = "barrio-ice-visual-orders";
+            const saved = JSON.parse(localStorage.getItem(orderKey) || "[]");
+            localStorage.setItem(orderKey, JSON.stringify([{ ...order, canal: "local_qr", entrega: { tipo: "local_qr" }, cliente: { nombre: "Prueba" } }, ...saved]));
+            for (const key of [kitchenKey, orderKey]) window.dispatchEvent(new StorageEvent("storage", { key }));
+          });
+          await page.locator('[data-admin-tab="kitchen"]').click();
+          await page.locator('[data-order-id="MESA-PRUEBA"] [data-kitchen-state="Preparando"]').click();
+          await page.locator('[data-order-id="MESA-PRUEBA"] [data-kitchen-state="Listo"]').waitFor();
+          assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("barrio-ice-visual-tracking"))["MESA-PRUEBA"].estado), "Preparando");
+          await page.evaluate((value) => {
+            window.__barrioAdminE2E.replaceOrders(JSON.parse(value));
+            localStorage.removeItem("barrio-ice-visual-kitchen");
+            window.dispatchEvent(new StorageEvent("storage", { key: "barrio-ice-visual-kitchen" }));
+            const key = "barrio-ice-visual-tracking";
+            const saved = JSON.parse(localStorage.getItem(key) || "{}");
+            delete saved["MESA-PRUEBA"];
+            localStorage.setItem(key, JSON.stringify(saved));
+          }, ownerOrders);
+          await page.locator('[data-admin-tab="settings"]').click();
           await page.locator("#editSitePages").click();
           const editor = page.locator("#sitePagesDialog");
           await editor.waitFor();
@@ -1357,7 +1411,7 @@ const server = http.createServer((request, response) => {
           assert.doesNotMatch(trackingText.join(" "), /3001234567|Prueba/);
           assert.deepEqual(
             await page.locator("#steps .step span").allTextContents(),
-            ["Nuevo", "Preparando", "Listo", "En camino", "Entregado"],
+            ["Nuevo", "Preparando", "Listo", "Entregado", "Pagado"],
             "el cliente debe poder ver cada estado del pedido",
           );
         }

@@ -196,7 +196,7 @@
         '</b></div><div class="discount"><span>Ahorro por promo</span><b>' +
         (result.discount ? "−" : "") +
         fmt(result.discount) +
-        '</b></div>' + ($("delivery").value === "domicilio" ? '<div><span>Domicilio</span><b>Se paga aparte</b></div>' : '')
+        '</b></div>' + deliverySummary(result.delivery)
       : "";
     $("nudge").textContent =
       result.nudge ||
@@ -214,6 +214,7 @@
     });
   }
   function updateCashChange() {
+    if (window.BarrioOrderMode.local) return;
     const node = $("cashChange");
     if (!node) return;
     const total = totals().total,

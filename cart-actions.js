@@ -32,7 +32,6 @@
     document.getElementById("fab").hidden = !cart.length;
     document.documentElement.classList.toggle("has-cart", cart.length > 0);
     document.getElementById("clearCart").hidden = !cart.length;
-    document.getElementById("deliveryTotalNote").hidden = document.getElementById("delivery").value !== "domicilio";
   });
   sheet.addEventListener("focusin", event => {
     if (!event.target.matches("input,select,textarea") || !matchMedia("(pointer: coarse)").matches) return;
