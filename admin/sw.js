@@ -6,6 +6,7 @@ const SHELL = [
   "/admin/",
   "/admin/index.html",
   "/admin/admin.css",
+  "/design-tokens.css",
   "/admin/daily-pricing-editor.css",
   "/admin/daily-pricing-editor.js",
   "/features.css",

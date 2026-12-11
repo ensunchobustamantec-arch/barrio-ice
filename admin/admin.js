@@ -9,6 +9,7 @@ const {
   esc,
   clean,
   fmt,
+  catalogColor,
 } = BarrioShared;
 const $ = (id) => document.getElementById(id);
 const $$ = (selector) => [...document.querySelectorAll(selector)];
@@ -858,10 +859,6 @@ function beep() {
         });
       item.n = name || old;
     });
-    document.querySelectorAll("[data-cat-color]").forEach((input) => {
-      const item = menu.cat[+input.dataset.catColor];
-      if (item) item.c = safeColor(input.value);
-    });
     document.querySelectorAll("[data-cat-cup-style]").forEach((input) => {
       const item = menu.cat[+input.dataset.catCupStyle];
       if (item) item.cupStyle = input.value === "black" ? "black" : "white";
@@ -873,6 +870,20 @@ function beep() {
     document.querySelectorAll("[data-cat-active]").forEach((input) => {
       const item = menu.cat[+input.dataset.catActive];
       if (item) item.active = input.checked;
+    });
+    $$("[data-category-color]").forEach((input) => {
+      menu.categoryColors[input.dataset.categoryColor] = safeColor(input.value);
+    });
+    $$("[data-product-color]").forEach((input) => {
+      const item = menu[input.dataset.productColor][+input.dataset.index];
+      if (!item) return;
+      if (input.closest(".catalog-color").querySelector(".use-category-color").checked) {
+        delete item.color;
+        delete item.c;
+      } else {
+        item.color = safeColor(input.value);
+        if (input.dataset.productColor === "cat") item.c = item.color;
+      }
     });
   }
   async function saveMenu(noteId) {
@@ -898,6 +909,13 @@ function beep() {
       return false;
     }
   }
+  function colorControl(group, item, index) {
+    const custom = /^#[0-9a-f]{6}$/i.test(item.color || item.c || "");
+    return '<div class="catalog-color field"><label>Color de selección <input type="color" data-product-color="' +
+      group + '" data-index="' + index + '" value="' + catalogColor(menu, group, item) +
+      '"></label><label class="check"><input class="use-category-color" type="checkbox" ' +
+      (custom ? "" : "checked") + '> Usar color de la categoría</label></div>';
+  }
   function menuView() {
     const flavors = menu.cat || [],
       chosen = menu.dias?.[selectedDay] || [];
@@ -910,11 +928,8 @@ function beep() {
           index +
           '" maxlength="30" value="' +
           esc(item.n) +
-          '"></div><div class="field"><label>Color</label><input data-cat-color="' +
-          index +
-          '" type="color" value="' +
-          esc(safeColor(item.c)) +
-          '"></div><div class="field"><label>Estilo del vaso</label><select data-cat-cup-style="' + index + '"><option value="white" ' + (item.cupStyle !== "black" ? "selected" : "") + '>Blanco</option><option value="black" ' + (item.cupStyle === "black" ? "selected" : "") + '>Negro Venom</option></select></div><label class="check"><input data-cat-adult="' +
+          '"></div>' + colorControl("cat", item, index) +
+          '<div class="field"><label>Estilo del vaso</label><select data-cat-cup-style="' + index + '"><option value="white" ' + (item.cupStyle !== "black" ? "selected" : "") + '>Blanco</option><option value="black" ' + (item.cupStyle === "black" ? "selected" : "") + '>Negro Venom</option></select></div><label class="check"><input data-cat-adult="' +
           index +
           '" type="checkbox" ' +
           (item.l || item.adulto ? "checked" : "") +
@@ -960,7 +975,8 @@ function beep() {
           index +
           '" value="' +
           (+item.p || 0) +
-          '"></div><label class="check"><input type="checkbox" data-drink-active="' +
+          '"></div>' + colorControl("bebidas", item, index) +
+          '<label class="check"><input type="checkbox" data-drink-active="' +
           index +
           '" ' +
           (item.active !== false ? "checked" : "") +
@@ -984,7 +1000,8 @@ function beep() {
           index +
           '" value="' +
           (+item.p || 0) +
-          '"></div><label class="check"><input type="checkbox" data-combo-active="' +
+          '"></div>' + colorControl("combos", item, index) +
+          '<label class="check"><input type="checkbox" data-combo-active="' +
           index +
           '" ' +
           (item.active !== false ? "checked" : "") +
@@ -1036,6 +1053,31 @@ function beep() {
     const catalogCard = [...document.querySelectorAll("#adminView .card")].find(
       (card) => card.querySelector("#newFlavorName"),
     );
+    const categoryControls = [["cat", "Granizados"], ["bebidas", "Bebidas"], ["combos", "Combos"]]
+      .map(([group, name]) => '<label class="field">' + name + ' <input type="color" data-category-color="' +
+        group + '" value="' + catalogColor(menu, group) + '"></label>').join("");
+    const drinksCard = $("addDrinkV4").closest(".card");
+    drinksCard.insertAdjacentHTML("beforeend",
+      '<fieldset class="category-colors"><legend>Colores de categorías</legend><div class="form-grid">' + categoryControls +
+      '</div></fieldset><div class="save"><button class="primary" id="saveProductColors">Guardar colores</button>' +
+      '<span class="saved" id="productColorsSaved" role="status"></span></div>',
+    );
+    $("saveProductColors").onclick = () => saveMenu("productColorsSaved");
+    $("adminView").oninput = (event) => {
+      const control = event.target;
+      if (control.matches("[data-product-color]")) {
+        control.closest(".catalog-color").querySelector(".use-category-color").checked = false;
+      }
+      if (control.matches(".use-category-color") && control.checked) {
+        const input = control.closest(".catalog-color").querySelector("[data-product-color]");
+        input.value = document.querySelector('[data-category-color="' + input.dataset.productColor + '"]').value;
+      }
+      if (control.matches("[data-category-color]")) {
+        $$('[data-product-color="' + control.dataset.categoryColor + '"]').forEach((input) => {
+          if (input.closest(".catalog-color").querySelector(".use-category-color").checked) input.value = control.value;
+        });
+      }
+    };
     if (catalogCard && !catalogCard.querySelector("#saveCatalogV4"))
       catalogCard.insertAdjacentHTML(
         "beforeend",
@@ -1056,10 +1098,6 @@ function beep() {
           });
         }
         if (menu.cat[index]) menu.cat[index].n = name || old;
-      });
-      document.querySelectorAll("[data-cat-color]").forEach((input) => {
-        if (menu.cat[+input.dataset.catColor])
-          menu.cat[+input.dataset.catColor].c = safeColor(input.value);
       });
       document.querySelectorAll("[data-cat-adult]").forEach((input) => {
         const item = menu.cat[+input.dataset.catAdult];
@@ -1333,6 +1371,10 @@ function beep() {
 
   function adminRender() {
     if (!admin) return;
+    const view = $("adminView");
+    const changedTab = view.dataset.tab !== adminState.tab;
+    view.dataset.tab = adminState.tab;
+    if (adminState.tab !== "menu") view.oninput = null;
     if (adminState.tab !== "pos") window.BarrioPos?.stop?.();
     document
       .querySelectorAll("[data-admin-tab]")
@@ -1361,6 +1403,11 @@ function beep() {
     });
     if (adminState.tab === "stats") statsView();
     if (adminState.tab === "settings") settingsView();
+    if (changedTab && matchMedia("(prefers-reduced-motion: no-preference)").matches) {
+      view.dataset.tabChanging = "";
+      clearTimeout(view.tabTimer);
+      view.tabTimer = setTimeout(() => delete view.dataset.tabChanging, 220);
+    }
   };
 
   async function exportExcel() {
@@ -1712,6 +1759,7 @@ function beep() {
             '"? También se quitará de los días publicados.',
         )
       ) {
+        syncCatalogFromControls();
         menu.cat.splice(index, 1);
         Object.keys(menu.dias || {}).forEach((day) => {
           menu.dias[day] = (menu.dias[day] || []).filter(
@@ -1725,6 +1773,7 @@ function beep() {
     if (target.matches("[data-delete-drink]")) {
       const index = +target.dataset.deleteDrink;
       if (confirm("¿Eliminar esta bebida del menú?")) {
+        syncCatalogFromControls();
         menu.bebidas.splice(index, 1);
         menuView();
       }
@@ -1733,17 +1782,20 @@ function beep() {
     if (target.matches("[data-delete-combo]")) {
       const index = +target.dataset.deleteCombo;
       if (confirm("¿Eliminar este combo?")) {
+        syncCatalogFromControls();
         menu.combos.splice(index, 1);
         menuView();
       }
       return;
     }
     if (target.matches("[data-v4-day]")) {
+      syncCatalogFromControls();
       selectedDay = +target.dataset.v4Day;
       menuView();
       return;
     }
     if (target.matches("[data-v4-flavor]")) {
+      syncCatalogFromControls();
       const name = target.dataset.v4Flavor,
         list = menu.dias[selectedDay] || [];
       menu.dias[selectedDay] = list.includes(name)
@@ -1753,6 +1805,7 @@ function beep() {
       return;
     }
     if (target.id === "addFlavorV4") {
+      syncCatalogFromControls();
       const name = clean($("newFlavorName").value, 30);
       const adult = $("newFlavorAdult").checked;
       if (
@@ -1771,18 +1824,21 @@ function beep() {
       return;
     }
     if (target.id === "copyDay") {
+      syncCatalogFromControls();
       const from = +$("copyFromDay").value;
       menu.dias[selectedDay] = [...(menu.dias[from] || [])];
       menuView();
       return;
     }
     if (target.id === "repeatYesterday") {
+      syncCatalogFromControls();
       const from = (selectedDay + 6) % 7;
       menu.dias[selectedDay] = [...(menu.dias[from] || [])];
       menuView();
       return;
     }
     if (target.id === "addDrinkV4") {
+      syncCatalogFromControls();
       const name = clean($("newDrinkName").value, 40),
         price = Math.max(0, +$("newDrinkPrice").value || 0);
       if (name)
@@ -1791,6 +1847,7 @@ function beep() {
       return;
     }
     if (target.id === "addComboV4") {
+      syncCatalogFromControls();
       const name = clean($("newComboName").value, 50),
         description = clean($("newComboDescription").value, 120),
         price = Math.max(0, +$("newComboPrice").value || 0);

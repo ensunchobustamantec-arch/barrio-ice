@@ -989,6 +989,16 @@ const server = http.createServer((request, response) => {
         if (theme === "dark" && label === "movil") {
           const originalMenu = await page.evaluate(() => JSON.parse(localStorage.getItem("barrio-ice-visual-menu")));
           const originalOrders = await page.evaluate(() => localStorage.getItem("barrio-ice-visual-orders"));
+          await page.locator('[data-category-color="bebidas"]').fill("#168856");
+          await page.locator('[data-product-color="combos"]').first().fill("#7722cc");
+          await page.locator("#saveProductColors").click();
+          await page.waitForFunction(() => document.getElementById("productColorsSaved")?.textContent.includes("Guardado"));
+          const colorMenu = await page.evaluate(() => JSON.parse(localStorage.getItem("barrio-ice-visual-menu")));
+          assert.equal(colorMenu.categoryColors.bebidas, "#168856");
+          assert.equal(colorMenu.bebidas[0].color, undefined);
+          assert.equal(colorMenu.combos[0].color, "#7722cc");
+          assert.deepEqual(colorMenu.precios, originalMenu.precios);
+          for (const [key, value] of Object.entries(originalMenu.promos)) assert.equal(colorMenu.promos[key], value);
           assert.equal(await page.locator(".bi-x-pricing-day").count(), 7);
           assert.equal(originalMenu.dailyPricing, undefined, "Abrir el editor no debe migrar los datos");
           const normal = page.locator('[data-bi-price="miercoles"][data-list="normal"][data-index="0"]');
