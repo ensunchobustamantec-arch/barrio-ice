@@ -23,6 +23,7 @@ const SHELL = [
   "/intro.js",
   "/frozen-ui.js",
   "/assets/brand/logo-hero.webp",
+  "/assets/brand/logo-dark.webp",
   "/assets/brand/logo-mark-96.webp",
   "/intro.css",
   "/pricing.js",

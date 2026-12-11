@@ -15,7 +15,7 @@
   function applyBrandTheme() {
     document.querySelectorAll("img[data-brand]").forEach((image) => {
       const mark = image.dataset.brand === "logo-mark";
-      const next = mark ? "/assets/brand/logo-mark-96.webp" : "/assets/brand/logo-hero.webp";
+      const next = mark ? "/assets/brand/logo-mark-96.webp" : "/assets/brand/logo-dark.webp";
       if (mark) {
         image.sizes = image.closest(".brand") ? "(min-width: 700px) 60px, 46px" : "132px";
         image.srcset = "/assets/brand/logo-mark-96.webp 96w, /assets/brand/logo-mark-192.webp 192w, /assets/brand/logo-mark-320.webp 320w";
@@ -40,14 +40,17 @@
       const rect = stage.getBoundingClientRect();
       const x = (event.clientX - rect.left) / rect.width - 0.5;
       const y = (event.clientY - rect.top) / rect.height - 0.5;
-      wrap.style.transform = `perspective(900px) rotateY(${(x * 10).toFixed(2)}deg) rotateX(${(-y * 8).toFixed(2)}deg)`;
+      wrap.style.setProperty("--tx", `${(x * 10).toFixed(2)}deg`);
+      wrap.style.setProperty("--ty", `${(-y * 8).toFixed(2)}deg`);
     });
     stage.addEventListener("pointerleave", () => {
-      wrap.style.transform = "";
+      wrap.style.setProperty("--tx", "0deg");
+      wrap.style.setProperty("--ty", "0deg");
     });
   }
 
   function buildHeroStage() {
+    // Preserve the original large logo and its ice/orbit layers; no drink decorations here.
     const hero = document.querySelector(".hero");
     const copy = hero?.querySelector(".hero-copy");
     if (!hero || !copy || hero.querySelector("#heroStage")) return;
@@ -90,7 +93,7 @@
         )
         .join("")}`;
 
-    if (status) copy.prepend(status);
+    if (status) hero.insertBefore(status, copy);
     hero.insertBefore(stage, copy);
     const title = copy.querySelector("h1");
     if (title) {
@@ -105,28 +108,6 @@
       });
     }
     setupHeroMotion(stage);
-    const products = document.createElement("div");
-    products.className = "hero-products";
-    products.setAttribute("aria-hidden", "true");
-    stage.append(products);
-    document.addEventListener("barrio:render", () => {
-      const names = (menu.dias[now().getDay()] || []).filter(name => {
-        const item = flavor(name);
-        return item && item.active !== false && !sold(name);
-      }).slice(0, 2);
-      const key = names.map(name => name + flavor(name).c).join("|");
-      if (products.dataset.key === key) return;
-      products.dataset.key = key;
-      products.replaceChildren();
-      for (const name of names) {
-        const figure = document.createElement("figure");
-        const caption = document.createElement("figcaption");
-        caption.textContent = name;
-        figure.append(window.BarrioCup(flavor(name).c, "Grande"), caption);
-        products.append(figure);
-      }
-      stage.dataset.products = String(names.length);
-    });
   }
 
   buildHeroStage();

@@ -2,7 +2,7 @@
 
 Plan del 10 de diciembre de 2026, basado en [ANALISIS.md](ANALISIS.md). El usuario autorizó su implementación después de revisar el análisis. Los bloques se implementaron en `analisis-ux-barrio-ice`, creada desde `origin/main` (`c8a747a`). La validación y los límites están en [docs/VERIFICACION.md](docs/VERIFICACION.md).
 
-Estado: ubicación opcional y privada, carrito con acción persistente, búsqueda/filtros/recomendación, hero y vasos renovados, recursos optimizados y campañas configurables implementados. ES/EN permanece pospuesto por la prioridad definida abajo; las fotografías y datos pendientes no se inventaron. Las campañas adicionales empiezan vacías.
+Estado: ubicación opcional y privada, carrito con acción persistente, búsqueda/filtros/recomendación, vasos renovados en catálogo/carrito, recursos optimizados y campañas configurables implementados. Por indicación del dueño, el hero conserva el logo original grande y sus animaciones de hielo; se retiraron los dos granizados decorativos. ES/EN permanece pospuesto; las fotografías y datos pendientes no se inventaron. Las campañas adicionales empiezan vacías.
 
 ## Límites y decisiones
 
