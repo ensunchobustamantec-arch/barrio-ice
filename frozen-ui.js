@@ -30,15 +30,10 @@
     document.querySelectorAll('.flavor .cup:not([data-frozen])').forEach(old => {
       old.dataset.frozen = '1';
       const color = getComputedStyle(old.closest('.flavor')).getPropertyValue('--flavor').trim();
-      old.replaceChildren(cup(color));
-      const card=old.closest('.flavor');
-      const flavorName=card.querySelector('[data-flavor]')?.dataset.flavor;
-      const item=typeof flavor==='function' ? flavor(flavorName) : null;
-      const photo=window.BarrioCatalog?.photo(item?.image || item?.imagen);
-      if(photo){
-        const img=new Image();img.width=140;img.height=190;img.alt='';img.loading='lazy';img.decoding='async';img.className='frozen-photo';
-        img.onload=()=>old.replaceChildren(img);img.src=photo;
-      }
+      const photo = old.querySelector('.frozen-photo');
+      const showCup = () => old.replaceChildren(cup(color));
+      if (!photo || (photo.complete && !photo.naturalWidth)) showCup();
+      else photo.addEventListener('error', showCup, { once: true });
     });
     document.querySelectorAll('.cart-line:not([data-frozen])').forEach(line => {
       line.dataset.frozen = '1';

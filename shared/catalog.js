@@ -10,6 +10,7 @@
   const DEFAULT_CATEGORY = { cat: "flavors", bebidas: "drinks", combos: "combos" };
   const TAGS = ["Nuevo", "Popular", "Promo"];
   const MAX_PRICE = 2000000;
+  const MAX_PHOTO_LENGTH = 240000;
   const WARNING = "El exceso de alcohol es perjudicial para la salud. Prohibida la venta de bebidas alcohólicas a menores de edad.";
   const text = (value, max) => typeof value === "string"
     ? Array.from(value.toWellFormed?.() ?? value).slice(0, max).join("").replace(/[\x00-\x1f<>]/g, " ").trim()
@@ -18,9 +19,13 @@
   const hex = (value) => typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value) ? value : "";
   const adult = (item) => !!(item?.restringido_18 || item?.l || item?.adulto);
 
+  function validPhotoId(value) { return typeof value === "string" && value.length === 64 && /^[0-9a-f]+$/.test(value); }
+
   function photo(value) {
     if (typeof value !== "string" || value.length > 1200) return "";
     if (/^\/assets\/[\w/%.-]+$/i.test(value) && !value.includes("..")) return value;
+    const stored = value.match(/^\/api\/catalog-photo\?id=([0-9a-f]+)$/);
+    if (stored?.[0] === value && validPhotoId(stored[1])) return value;
     try {
       const url = new URL(value);
       return url.protocol === "https:" && !url.username && !url.password ? url.href : "";
@@ -171,6 +176,6 @@
     ])]);
   }
 
-  return Object.freeze({ GROUPS, TYPES, TAGS, MAX_PRICE, text, validId, hex, adult, photo, categories,
+  return Object.freeze({ GROUPS, TYPES, TAGS, MAX_PRICE, MAX_PHOTO_LENGTH, text, validId, validPhotoId, hex, adult, photo, categories,
     categoryId, presentations, products, available, compatible, choices, line, resolve, warning, revisionKey, quoteKey });
 });

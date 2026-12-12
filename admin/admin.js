@@ -1139,7 +1139,7 @@ function beep() {
         menu = BarrioShared.mergeMenu({ ...menu, ...data, catalogRevision: revision });
         if (adminState.tab === "menu") menuView();
         return { menu, revisionKey: window.BarrioCatalog.revisionKey(menu) };
-      }, firestoreId);
+      }, firestoreId, (image) => store.uploadCatalogPhoto(image));
     };
     if (menu.catalogRevision) {
       window.BarrioDailyPricingEditor.mount($("biXDailyPricing"), { menu, onSave: async (dailyPricing, half) => {
@@ -2484,6 +2484,13 @@ function makeLocalTestStore() {
       menu = BarrioShared.mergeMenu({ ...current, ...fields });
       localStorage.setItem("barrio-ice-visual-menu", JSON.stringify(menu));
     },
+    uploadCatalogPhoto: async (image) => {
+      const bytes = Uint8Array.from(atob(image.split(",", 2)[1]), (char) => char.charCodeAt(0));
+      const digest = await self.crypto.subtle.digest("SHA-256", bytes);
+      const id = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+      localStorage.setItem("barrio-ice-visual-photo-" + id, image);
+      return "/api/catalog-photo?id=" + id;
+    },
     saveCatalog: async (data, expected) => {
       const current = readMenu();
       if (window.BarrioCatalog.revisionKey(BarrioShared.mergeMenu(current)) !== expected) throw catalogConflict();
@@ -2764,6 +2771,23 @@ async function initializeFirebase() {
         if ((!value.catalogRevision && current) || (availability && (value.catalogRevision || "") !== current)) throw catalogConflict();
         writeMenu(tx, reference, snapshot, fields);
       });
+    },
+    async uploadCatalogPhoto(image) {
+      const token = await auth.currentUser?.getIdToken();
+      if (!token) throw Object.assign(new Error("photo-forbidden"), { code: "photo-forbidden" });
+      const response = await fetch("/api/catalog-photo", {
+        method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+        body: JSON.stringify({ photo: image.split(",", 2)[1] }),
+        signal: AbortSignal.timeout?.(15000),
+      }).catch(() => {
+        throw Object.assign(new Error("photo-unavailable"), { code: "photo-unavailable" });
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || !window.BarrioCatalog.photo(result.image)) {
+        const code = result.code || "photo-unavailable";
+        throw Object.assign(new Error(code), { code });
+      }
+      return result.image;
     },
     saveCatalog: (data, expected) => {
       const reference = dbSdk.doc(db, "tienda", "menu");

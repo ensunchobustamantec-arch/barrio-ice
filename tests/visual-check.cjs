@@ -1406,6 +1406,11 @@ const server = http.createServer((request, response) => {
           await catalogEditor.getByRole("button", { name: "Nuevo producto" }).click();
           await editorEntry.getByLabel("Nombre").fill("Producto de prueba");
           await editorEntry.locator('select[name="category"]').selectOption({ label: "Selección de prueba" });
+          const galleryField = editorEntry.getByLabel("Elegir foto de la galería");
+          await galleryField.setInputFiles({ name: "foto.png", mimeType: "image/png", buffer: Buffer.from("not an image") });
+          await editorEntry.getByText("No pudimos leer la foto.", { exact: false }).waitFor();
+          await galleryField.setInputFiles(path.join(root, "assets/brand/icon-192.png"));
+          await editorEntry.getByRole("img", { name: "Vista previa de la foto" }).waitFor();
           await editorEntry.getByLabel("Visible en la carta").check();
           await editorEntry.getByLabel("Solo mayores de 18").check();
           await editorEntry.getByLabel("Popular", { exact: true }).check();
@@ -1427,11 +1432,19 @@ const server = http.createServer((request, response) => {
           await catalogEditor.getByRole("button", { name: "Guardar carta" }).click();
           await catalogEditor.getByText("Carta publicada.", { exact: true }).waitFor();
           const published = await page.evaluate(() => JSON.parse(localStorage.getItem("barrio-ice-visual-menu")));
+          const photoUrl = published.bebidas.find((entry) => entry.n === "Producto de prueba").image;
+          assert.match(photoUrl, /^\/api\/catalog-photo\?id=[0-9a-f]{64}$/);
+          const photo = await page.evaluate((id) => localStorage.getItem("barrio-ice-visual-photo-" + id), photoUrl.split("=")[1]);
+          const [photoHeader, photoBytes] = photo.split(",", 2);
           assert.equal(published.bebidas.find((entry) => entry.n === "Producto de prueba").presentations[1].price, 58000);
           assert.equal(published.bebidas.find((entry) => entry.n === "Producto de prueba · copia").active, false);
           assert.deepEqual(published.precios, JSON.parse(ownerConfig).precios);
           const customer = await context.newPage();
           await interceptFirebase(customer);
+          await customer.route("**" + photoUrl, (route) => route.fulfill({
+            contentType: photoHeader.startsWith("data:image/webp") ? "image/webp" : "image/jpeg",
+            body: Buffer.from(photoBytes, "base64"),
+          }));
           customer.on("pageerror", (error) => errors.push(error.stack || error.message));
           await customer.goto(address + "/?e2e=1&intro=0#carta", { waitUntil: "domcontentloaded" });
           const chip = customer.getByRole("button", { name: /Selección de prueba/ });
@@ -1439,6 +1452,8 @@ const server = http.createServer((request, response) => {
           const product = customer.locator("[data-catalog-card]").filter({ hasText: "Producto de prueba" });
           assert.equal(await product.count(), 1);
           assert.match(await product.innerText(), /Popular/);
+          await product.locator(".catalog-product-photo").scrollIntoViewIfNeeded();
+          await customer.waitForFunction((url) => [...document.images].some((image) => image.getAttribute("src") === url && image.naturalWidth > 0), photoUrl);
           await product.getByRole("button", { name: "Aumentar cantidad" }).click();
           await product.getByRole("button", { name: /Botella/ }).click();
           assert.equal(await product.locator(".selection-badge b").innerText(), "2");
@@ -1447,6 +1462,15 @@ const server = http.createServer((request, response) => {
           assert.match(await customer.locator("#lines").innerText(), /Botella/);
           assert.match(await customer.locator("#lines").innerText(), /58\.000/);
           await customer.close();
+          await row.getByRole("button", { name: "Editar Producto de prueba", exact: true }).click();
+          assert.equal(await editorEntry.locator("#catalogPhotoPreview").getAttribute("src"), photoUrl);
+          await editorEntry.getByRole("button", { name: "Quitar foto" }).click();
+          await editorEntry.locator("#catalogPhotoPreview").waitFor({ state: "hidden" });
+          await editorEntry.getByRole("button", { name: "Aplicar a la carta" }).click();
+          await catalogEditor.getByRole("button", { name: "Guardar carta" }).click();
+          await catalogEditor.getByText("Carta publicada.", { exact: true }).waitFor();
+          assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("barrio-ice-visual-menu")).bebidas
+            .find((item) => item.n === "Producto de prueba").image), "");
           page.off("download", detectDownload);
           assert.equal(downloadedBackup, false, "Guardar la carta no debe descargar un respaldo");
           await catalogEditor.getByRole("button", { name: "Cerrar editor" }).click();
