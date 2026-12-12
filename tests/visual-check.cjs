@@ -1452,8 +1452,14 @@ const server = http.createServer((request, response) => {
           const product = customer.locator("[data-catalog-card]").filter({ hasText: "Producto de prueba" });
           assert.equal(await product.count(), 1);
           assert.match(await product.innerText(), /Popular/);
-          await product.locator(".catalog-product-photo").scrollIntoViewIfNeeded();
+          const productPhoto = product.locator(".catalog-product-photo");
+          await productPhoto.scrollIntoViewIfNeeded();
           await customer.waitForFunction((url) => [...document.images].some((image) => image.getAttribute("src") === url && image.naturalWidth > 0), photoUrl);
+          assert.ok(await productPhoto.evaluate((image) => {
+            const frame = image.getBoundingClientRect();
+            const name = image.parentElement.querySelector("h3").getBoundingClientRect();
+            return getComputedStyle(image).objectFit === "contain" && frame.height >= 190 && frame.bottom <= name.top;
+          }), "La foto debe mostrarse grande, completa y encima del nombre");
           await product.getByRole("button", { name: "Aumentar cantidad" }).click();
           await product.getByRole("button", { name: /Botella/ }).click();
           assert.equal(await product.locator(".selection-badge b").innerText(), "2");

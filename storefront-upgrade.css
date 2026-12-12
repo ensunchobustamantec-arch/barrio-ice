@@ -188,14 +188,20 @@
 
 [data-catalog-card]:is(.drink, .combo) { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--bi-space-1); }
 [data-catalog-card]:is(.drink, .combo) .product-copy { display: flex; align-items: center; gap: .8rem; }
+[data-catalog-card]:is(.drink, .combo) .product-copy:has(> .catalog-product-photo) {
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--bi-space-3);
+}
 [data-catalog-card]:is(.drink, .combo) > .selection-badge { grid-column: 1; }
 [data-catalog-card] .product-details { min-width: 0; overflow-wrap: anywhere; }
 [data-catalog-card] .product-details p { margin: .35rem 0 0; color: var(--muted); font-size: .84rem; }
 .catalog-product-photo {
-  width: 4rem;
-  height: 4rem;
-  flex: 0 0 4rem;
-  object-fit: cover;
+  display: block;
+  width: 100%;
+  height: clamp(12rem, 54vw, 16rem);
+  padding: var(--bi-space-1);
+  object-fit: contain;
   border-radius: var(--bi-radius-control);
   background: var(--bi-surface);
 }
