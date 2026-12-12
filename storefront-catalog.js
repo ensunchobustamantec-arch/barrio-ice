@@ -9,12 +9,12 @@
     const available = model.available(entry, menu, day);
     const variants = model.presentations(item, group, menu, day);
     const sellable = available && variants.some((variant) => variant.active);
-    const image = slush ? "" : model.photo(item.image || item.imagen);
+    const image = model.photo(item.image || item.imagen);
+    const photo = image ? '<img class="' + (slush ? 'frozen-photo' : 'catalog-product-photo') + '" src="' + esc(image) +
+      '" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">' : "";
     const picture = slush
-      ? '<span class="cup"><i class="straw"></i><i class="rim"></i><i class="glass"><i class="fill"></i></i></span>'
-      : image
-        ? '<img class="catalog-product-photo" src="' + esc(image) + '" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">'
-        : '<i class="drink-icon" aria-hidden="true">' + esc(item.icon && item.icon !== "Vaso" ? item.icon : group === "combos" ? "🤝" : "🧊") + '</i>';
+      ? '<span class="cup">' + (photo || '<i class="straw"></i><i class="rim"></i><i class="glass"><i class="fill"></i></i>') + '</span>'
+      : photo || '<i class="drink-icon" aria-hidden="true">' + esc(item.icon && item.icon !== "Vaso" ? item.icon : group === "combos" ? "🤝" : "🧊") + '</i>';
     const tag = (label, type = "") => '<span class="tag ' + type + '">' + label + '</span>';
     const tags = [
       ...(!sellable ? [tag("AGOTADO", "soldout")] : slush ? [tag("HOY HAY")] : []),

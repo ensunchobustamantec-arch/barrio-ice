@@ -1103,6 +1103,8 @@ small {
 .catalog-variant, .catalog-editor-fieldset { min-width: 0; padding: .65rem; border: 1px solid var(--bi-line); border-radius: var(--bi-radius-control); }
 .catalog-variant .check, .catalog-editor-fieldset .check, .catalog-entry-grid .check { display: flex; align-items: center; min-height: 44px; gap: .4rem; }
 .catalog-variant label[hidden], #catalogEntryEditor fieldset[hidden] { display: none; }
+.catalog-photo-preview { width: 5rem; height: 5rem; object-fit: cover; border-radius: var(--bi-radius-control); }
+#catalogEntryEditor input[type="file"] { min-height: 44px; width: 100%; }
 #catalogEntryEditor input, #catalogEntryEditor select, #catalogEntryEditor textarea { font-size: 16px; min-width: 0; }
 @media (min-width: 730px) {
   .catalog-editor-row { grid-template-columns: auto minmax(0, 1fr) auto; }

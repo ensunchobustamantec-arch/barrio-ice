@@ -1,10 +1,13 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const { readFileSync } = require("node:fs");
+const { join } = require("node:path");
 const { generateKeyPairSync, verify } = require("node:crypto");
 const catalog = require("../shared/catalog.js");
 const daily = require("../shared/daily-pricing.js");
-const { mergeMenu } = require("../shared/menu-schema.js");
+const { ADMIN_UID, mergeMenu } = require("../shared/menu-schema.js");
 const order = require("../api/catalog-order.js");
+const catalogPhoto = require("../api/catalog-photo.js");
 const { serviceAccount } = require("../server/firestore-rest.js");
 
 const menu = mergeMenu({
@@ -92,6 +95,32 @@ function firestoreValue(value) {
   return { stringValue: value };
 }
 const fields = (value) => Object.fromEntries(Object.entries(value).map(([key, item]) => [key, firestoreValue(item)]));
+
+function photoRequest(method, { token, id, photo } = {}) {
+  const result = { headers: {} };
+  return catalogPhoto({ method, query: { id }, body: { photo }, headers: token ? { authorization: "Bearer " + token } : {} }, {
+    setHeader(key, value) { result.headers[key] = value; },
+    status(code) { result.status = code; return this; },
+    json(value) { result.body = value; },
+    end(value) { result.body = value; },
+  }).then(() => result);
+}
+
+test("Solo el dueño puede guardar una foto y la carta admite su URL pública", async (t) => {
+  t.mock.method(global, "fetch", async (url) => {
+    assert.match(url, /^https:\/\/identitytoolkit\.googleapis\.com\/v1\/accounts:lookup\?/);
+    return Response.json({ users: [{ localId: "employee-example" }] });
+  });
+  const photo = readFileSync(join(__dirname, "../assets/brand/logo-mark-96.webp")).toString("base64");
+  assert.equal((await photoRequest("POST", { photo })).status, 403);
+  assert.equal((await photoRequest("POST", { token: "employee-token", photo })).status, 403);
+  assert.equal((await photoRequest("GET", { id: "a".repeat(64) + "\n" })).status, 404);
+  const url = "/api/catalog-photo?id=" + "a".repeat(64);
+  assert.equal(catalog.photo(url), url);
+  assert.equal(catalog.photo(url + "&extra=1"), "");
+  assert.equal(catalog.photo(url + "\n"), "");
+  assert.equal(catalog.photo("https://example.com/imagen.jpg"), "https://example.com/imagen.jpg");
+});
 
 test("El QR usa la credencial de Vercel aunque el JSON tenga espacios y registra los fallos sin exponer secretos", async (t) => {
   const key = "BARRIO_FIREBASE_SERVICE_ACCOUNT";
@@ -244,9 +273,22 @@ test("La mesa, el seguimiento, la cocina y las tarifas funcionan con Firestore",
   const fetchReal = global.fetch;
   t.mock.method(global, "fetch", async (url, options) => {
     if (url === "https://oauth2.googleapis.com/token") return Response.json({ access_token: "owner", expires_in: 3600 });
+    if (url.startsWith("https://identitytoolkit.googleapis.com/v1/accounts:lookup?")) return Response.json({ users: [{ localId: ADMIN_UID }] });
     assert.match(url, /^https:\/\/firestore\.googleapis\.com\//);
     return fetchReal(url.replace("https://firestore.googleapis.com", "http://" + process.env.FIRESTORE_EMULATOR_HOST), options);
   });
+  const photo = readFileSync(join(__dirname, "../assets/brand/logo-mark-96.webp"));
+  const upload = (bytes) => photoRequest("POST", { token: "owner-token", photo: bytes.toString("base64") });
+  assert.equal((await upload(Buffer.from("no es una imagen"))).status, 422);
+  const uploaded = await upload(photo);
+  assert.equal(uploaded.status, 200);
+  assert.deepEqual((await upload(photo)).body, uploaded.body);
+  const photoId = uploaded.body.image.split("=")[1];
+  const published = await photoRequest("GET", { id: photoId });
+  assert.equal(published.status, 200);
+  assert.equal(published.headers["Content-Type"], "image/webp");
+  assert.deepEqual(published.body, photo);
+  await assertFails(getDoc(doc(environment.unauthenticatedContext().firestore(), "fotos_carta", photoId)));
   const handle = async (req) => {
     let status, data;
     await order({ headers: {}, socket: { remoteAddress: "127.0.0.20" }, ...req }, {

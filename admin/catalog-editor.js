@@ -6,7 +6,8 @@
   const dialog = $("catalogEditor"), entryDialog = $("catalogEntryEditor");
   const list = $("catalogEditorList"), form = $("catalogEntryForm"), fields = $("catalogEntryFields");
   const actions = dialog.querySelector(".site-editor-save");
-  let data, baseline, menu, save, makeId, current, revision;
+  let data, baseline, menu, save, uploadPhoto, makeId, current, revision;
+  let photos;
   let view = "products", filter = "", selected = new Set(), saving = false;
   const groups = Object.keys(model.TYPES);
   const kindLabels = { cat: "Granizado", bebidas: "Bebida o acompañante", combos: "Combo" };
@@ -109,19 +110,88 @@
     }
   }
 
+  async function preparePhoto(file) {
+    const image = new Image();
+    image.src = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = () => reject(reader.error);
+      reader.readAsDataURL(file);
+    });
+    await image.decode();
+    const canvas = document.createElement("canvas");
+    const draw = canvas.getContext("2d");
+    canvas.width = canvas.height = 1;
+    const mime = canvas.toDataURL("image/webp").startsWith("data:image/webp;") ? "image/webp" : "image/jpeg";
+    const prefix = `data:${mime};base64,`;
+    for (const [limit, quality] of [[768, .78], [768, .62], [512, .66], [320, .62]]) {
+      const scale = Math.min(1, limit / Math.max(image.naturalWidth, image.naturalHeight));
+      canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+      if (mime === "image/jpeg") {
+        draw.fillStyle = "#fff";
+        draw.fillRect(0, 0, canvas.width, canvas.height);
+      }
+      draw.drawImage(image, 0, 0, canvas.width, canvas.height);
+      const photo = canvas.toDataURL(mime, quality);
+      if (photo.startsWith(prefix) && photo.length - prefix.length <= model.MAX_PHOTO_LENGTH) return photo;
+    }
+    throw new Error("photo-format");
+  }
+
+  function showPhoto() {
+    const preview = $("catalogPhotoPreview");
+    preview.hidden = !current.image;
+    if (current.image) preview.src = current.image;
+    else preview.removeAttribute("src");
+    $("removeCatalogPhoto").hidden = !current.image;
+  }
+
+  async function choosePhoto(input) {
+    const file = input.files?.[0];
+    if (!file) return;
+    const editing = current;
+    const apply = form.querySelector('button[type="submit"]');
+    const remove = $("removeCatalogPhoto");
+    input.disabled = apply.disabled = remove.disabled = true;
+    editMessage("Preparando foto…");
+    try {
+      if (file.size > 20_000_000) {
+        editMessage("Elige una foto de hasta 20 MB.");
+        return;
+      }
+      const image = await preparePhoto(file);
+      if (!entryDialog.open || current !== editing) return;
+      current.image = image;
+      showPhoto();
+      editMessage("");
+    } catch {
+      if (entryDialog.open && current === editing) editMessage("No pudimos leer la foto. Prueba con un JPG, PNG o WebP.");
+    } finally {
+      input.value = "";
+      input.disabled = remove.disabled = false;
+      if (current === editing) apply.disabled = false;
+    }
+  }
+
   function editProduct(row) {
     const group = row?.group || "bebidas";
     const item = row?.item || { n: "", categoryId: filter || "drinks", active: false, presentations: [] };
-    current = { mode: "product", row };
+    const savedPhoto = item.image || item.imagen;
+    current = { mode: "product", row, image: photos.get(savedPhoto) || model.photo(savedPhoto) };
     $("catalogEntryTitle").textContent = row ? "Editar producto" : "Nuevo producto";
     $("discardCatalogEntry").hidden = !row;
     const categoryOptions = data.categories.map((entry) => opt(entry.id, entry.name, item.categoryId)).join("");
     fields.innerHTML = '<div class="catalog-entry-grid">' +
       input("title", "Nombre", item.n, 'maxlength="50" required') +
       select("group", "Tipo de producto", groups.map((id) => opt(id, kindLabels[id], group)).join("")) +
-      select("category", "Categoría", categoryOptions) + input("image", "Enlace de la foto", item.image || item.imagen, 'maxlength="1200" placeholder="https://…"') +
+      select("category", "Categoría", categoryOptions) +
       input("color", "Color de selección", item.color || item.c || category(item.categoryId)?.color || "#5bc0eb", 'type="color"') +
       check("inheritColor", "Usar color de la categoría", !model.hex(item.color || item.c)) + "</div>" +
+      '<fieldset class="catalog-editor-fieldset"><legend>Foto del producto</legend>' +
+      '<label class="field"><span>Elegir foto de la galería</span><input name="photoFile" type="file" accept="image/*"></label>' +
+      '<div class="catalog-row-actions"><img id="catalogPhotoPreview" class="catalog-photo-preview" alt="Vista previa de la foto" hidden>' +
+      '<button id="removeCatalogPhoto" class="secondary" data-entry-action="remove-photo" type="button" hidden>Quitar foto</button></div></fieldset>' +
       '<label class="field"><span>Descripción</span><textarea name="description" maxlength="160" rows="2">' + esc(item.d || "") + '</textarea></label>' +
       '<div class="catalog-row-actions">' + check("active", "Visible en la carta", item.active !== false) +
       check("sold", "Agotado", item.soldOut) + check("adult", "Solo mayores de 18", model.adult(item)) + "</div>" +
@@ -134,6 +204,7 @@
       (item.presentations.length ? item.presentations.map(variantRow).join("") : variantRow()) + '</div>' +
       '<button class="secondary" data-entry-action="add-variant" type="button">Añadir presentación</button>';
     form.elements.group.disabled = Boolean(row);
+    showPhoto();
     showEntry();
     syncEntry();
   }
@@ -149,6 +220,7 @@
   }
 
   function showEntry() {
+    form.querySelector('button[type="submit"]').disabled = false;
     $("catalogEntryStatus").textContent = "";
     entryDialog.showModal();
   }
@@ -185,6 +257,7 @@
 
   function changeEntry(event) {
     event.preventDefault();
+    if (form.querySelector('button[type="submit"]').disabled) return;
     if (!form.reportValidity()) return;
     const values = new FormData(form);
     const title = model.text(values.get("title"), 50);
@@ -199,8 +272,6 @@
     } else {
       const before = current.row?.item;
       const group = current.row?.group || values.get("group");
-      const photo = model.photo(values.get("image"));
-      if (values.get("image").trim() && !photo) return editMessage("Usa un enlace HTTPS válido para la foto.");
       if (!category(values.get("category"))) return editMessage("Crea una categoría antes de guardar el producto.");
       if (group === "cat" && title.length > 30) return editMessage("El nombre de un granizado admite hasta 30 caracteres.");
       if (data[group].some((row) => row !== before && row.n.toLowerCase() === title.toLowerCase()))
@@ -228,9 +299,13 @@
       const next = {
         ...before, id: before?.id || makeId(), n: title, order: before?.order ?? nextOrder(),
         d: model.text(values.get("description"), 160),
-        categoryId: values.get("category"), color, image: photo, active: values.has("active"),
+        categoryId: values.get("category"), color, image: model.photo(current.image), active: values.has("active"),
         soldOut: values.has("sold"), tags: values.getAll("tag"), restringido_18: adult, adulto: adult, presentations,
       };
+      if (current.image.startsWith("data:image/")) {
+        next.image = photos.get(before?.image) === current.image ? before.image : "draft:" + makeId();
+        photos.set(next.image, current.image);
+      }
       delete next.imagen;
       if (group === "cat") {
         next.l = adult;
@@ -264,7 +339,10 @@
   }
 
   form.addEventListener("submit", changeEntry);
-  form.addEventListener("change", syncEntry);
+  form.addEventListener("change", (event) => {
+    if (event.target.name === "photoFile") void choosePhoto(event.target);
+    else syncEntry();
+  });
   form.addEventListener("input", (event) => {
     if (event.target.name === "color" && form.elements.inheritColor) form.elements.inheritColor.checked = false;
   });
@@ -273,6 +351,7 @@
     switch (target?.dataset.entryAction) {
       case "close": entryDialog.close(); break;
       case "delete": deleteEntry(); break;
+      case "remove-photo": current.image = ""; showPhoto(); editMessage(""); break;
       case "add-variant":
         fields.querySelector(".catalog-variant-list").insertAdjacentHTML("beforeend", variantRow());
         syncEntry();
@@ -365,15 +444,26 @@
     list.inert = actions.inert = true;
     status.textContent = "Guardando carta…";
     try {
+      const pending = new Map(all().map(({ item }) => [item.image, photos.get(item.image)]).filter(([, image]) => image));
+      for (const [draft, image] of pending) {
+        status.textContent = "Subiendo fotos…";
+        const url = await uploadPhoto(image);
+        all().filter(({ item }) => item.image === draft).forEach(({ item }) => { item.image = url; });
+        photos.delete(draft);
+      }
+      status.textContent = "Guardando carta…";
       const result = await save(data, revision);
       revision = result.revisionKey;
       menu = result.menu;
       baseline = JSON.stringify(data);
       status.textContent = "Carta publicada.";
     } catch (error) {
-      status.textContent = error.code === "catalog-conflict"
-        ? "La carta se actualizó mientras editabas. Anota tus cambios antes de cerrar y abre el editor de nuevo."
-        : "No pudimos guardar la carta. Revisa la conexión e inténtalo de nuevo.";
+      status.textContent = {
+        "catalog-conflict": "La carta se actualizó mientras editabas. Anota tus cambios antes de cerrar y abre el editor de nuevo.",
+        "photo-forbidden": "Vuelve a iniciar sesión como dueño para publicar la foto.",
+        "photo-unavailable": "No pudimos subir la foto. Puedes volver a pulsar Guardar carta.",
+        "photo-invalid": "No pudimos publicar la foto. Selecciona otra desde la galería.",
+      }[error.code] || "No pudimos guardar la carta. Revisa la conexión e inténtalo de nuevo.";
     } finally {
       saving = false;
       list.inert = actions.inert = false;
@@ -382,11 +472,13 @@
   dialog.addEventListener("cancel", (event) => { if (saving) event.preventDefault(); });
 
   window.BarrioCatalogEditor = {
-    open(config, onSave, newId) {
+    open(config, onSave, newId, onUploadPhoto) {
       if (dialog.open || saving) return;
       menu = config;
       save = onSave;
       makeId = newId;
+      uploadPhoto = onUploadPhoto;
+      photos = new Map();
       revision = model.revisionKey(config);
       data = { ...Object.fromEntries(groups.map((group) => [group, structuredClone(config[group])])), categories: model.categories(config),
         dias: Object.assign(Object.fromEntries(days.map((_, index) => [index, []])), structuredClone(config.dias || {})),
